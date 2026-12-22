@@ -33,7 +33,7 @@ module.exports = async (req, res) => {
       {
         headers: {
           'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`,
+          ...(SUPABASE_KEY.startsWith('sb_secret_') ? {} : { 'Authorization': `Bearer ${SUPABASE_KEY}` }),
           'Content-Type': 'application/json'
         }
       }
@@ -69,7 +69,7 @@ module.exports = async (req, res) => {
           method: 'PATCH',
           headers: {
             'apikey': SUPABASE_KEY,
-            'Authorization': `Bearer ${SUPABASE_KEY}`,
+            ...(SUPABASE_KEY.startsWith('sb_secret_') ? {} : { 'Authorization': `Bearer ${SUPABASE_KEY}` }),
             'Content-Type': 'application/json',
             'Prefer': 'return=minimal'
           },
@@ -126,7 +126,7 @@ module.exports = async (req, res) => {
         method: 'PATCH',
         headers: {
           'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`,
+          ...(SUPABASE_KEY.startsWith('sb_secret_') ? {} : { 'Authorization': `Bearer ${SUPABASE_KEY}` }),
           'Content-Type': 'application/json',
           'Prefer': 'return=minimal'
         },
