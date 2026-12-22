@@ -91,7 +91,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
 .bubble{max-width:88%;padding:15px 19px;font-size:0.9rem;line-height:1.72;border-radius:18px}
 .bubble.user{background:var(--blush);color:#fff;border-radius:18px 18px 4px 18px;box-shadow:0 2px 8px rgba(232,165,152,0.25)}
 .bubble.ai{background:var(--white);color:var(--mocha-deep);border:1px solid var(--cream-border);border-radius:4px 18px 18px 18px;box-shadow:0 2px 12px rgba(0,0,0,0.05)}
-.bubble.ai p{margin-bottom:4px}
+.bubble.ai p{margin-bottom:4px}\n.bubble.ai .table-scroll{overflow-x:auto;margin:10px 0}\n.bubble.ai table{border-collapse:collapse;width:100%;font-size:0.79rem}\n.bubble.ai th,.bubble.ai td{border:1px solid var(--cream-border);padding:6px 8px;text-align:left;vertical-align:top}\n.bubble.ai th{background:var(--cream)}\n.bubble.ai hr{border:0;border-top:1px solid var(--cream-border);margin:12px 0}
 .bubble.disclaimer{background:rgba(201,168,76,0.08);border-color:rgba(201,168,76,0.3);font-size:0.82rem;color:var(--mocha-dark)}
 
 @keyframes bop{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-7px);opacity:1}}
@@ -459,7 +459,7 @@ RULES:
 - Never guess current rates, limits, deadlines, program rules, or eligibility. State what is uncertain and point to an official current source. Do not invent citations or claim to have checked live information
 - End responses involving specific tax or legal advice with a one-line disclaimer
 - Use **bold** for section headers and key dollar amounts
-- Keep the initial plan under 500 words with only the five requested parts. No extra roadmap, tables, or speculative surplus allocation. Distinguish entered expenses from missing expenses and verify arithmetic. Do not infer family status or account ownership from blank fields. Avoid guarantees or projected returns`;
+- Keep the initial plan under 500 words with only the five requested parts. No extra roadmap, tables, or speculative surplus allocation. Distinguish entered expenses from missing expenses and verify arithmetic. Do not infer employment stability, debt status, family status, or account ownership from blank fields. Do not suggest tax credit eligibility from a monthly take-home figure; annual gross income and other facts are needed. Avoid guarantees or projected returns`;
 
 let apiHistory = [];
 let msgCount = 0;
@@ -645,11 +645,32 @@ function removeTyping(){
 }
 
 function formatText(text){
-  return text.split('\n').map(line=>{
-    const esc=line.replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    const bold=esc.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
-    return `<p>${bold||'&nbsp;'}</p>`;
-  }).join('');
+  const escapeHtml = value => value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  const inline = value => escapeHtml(value).replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
+  const lines = text.split('\n');
+  const out = [];
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i].trim();
+    if(line.startsWith('|') && line.endsWith('|')){
+      const rows=[];
+      while(i<lines.length && lines[i].trim().startsWith('|') && lines[i].trim().endsWith('|')){
+        const cells=lines[i].trim().slice(1,-1).split('|').map(c=>c.trim());
+        if(!cells.every(c=>/^:?-{3,}:?$/.test(c))) rows.push(cells);
+        i++;
+      }
+      i--;
+      if(rows.length){
+        out.push('<div class="table-scroll"><table><tbody>'+rows.map((row,n)=>'<tr>'+row.map(c=>'<'+(n===0?'th':'td')+'>'+inline(c)+'</'+(n===0?'th':'td')+'>').join('')+'</tr>').join('')+'</tbody></table></div>');
+      }
+    } else if(/^#{1,4} /.test(line)){
+      out.push('<p><strong>'+inline(line.replace(/^#{1,4} /,''))+'</strong></p>');
+    } else if(line==='---'){
+      out.push('<hr>');
+    } else {
+      out.push('<p>'+(inline(line)||'&nbsp;')+'</p>');
+    }
+  }
+  return out.join('');
 }
 
 function setSendEnabled(on){
