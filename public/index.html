@@ -162,7 +162,8 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
       Already purchased? Check your email for your code or contact <a href="mailto:support@singleandoverstimulated.com">support</a>.
     </p>
     <button class="btn-main" id="code-btn" onclick="saveCode()" disabled>Let's Go →</button>
-    <p class="key-secure">🔒 Your code is verified securely · Never stored in your browser</p>
+    <p id="code-error" role="alert" style="color:#9B3028;margin-top:12px"></p>
+    <p class="key-secure">Your code is checked before you enter budget details</p>
     <div style="margin-top:20px;padding:14px;background:rgba(201,168,76,0.1);border:1px solid rgba(201,168,76,0.3);border-radius:10px;font-size:0.73rem;color:var(--mocha-dark);line-height:1.6;text-align:left">
       <strong>⚠️ Financial Disclaimer:</strong> Bianca is an AI budget coach built for women navigating finances on their own terms — whether you're a single mom, a solo earner, or simply building your own financial future. Nothing shared here constitutes professional financial, tax, or legal advice. Always consult a licensed financial advisor, CPA, or attorney before making major decisions.
     </div>
@@ -175,7 +176,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
     <button class="back-btn" onclick="showScreen('welcome')">← Back</button>
     <div class="step-label">Budget Intake</div>
     <h2 class="intake-title">Tell Bianca about<br><em>your money</em></h2>
-    <p class="intake-sub">The more honest you are, the better your plan. Every woman's situation is different — Bianca meets you where you are. This conversation is private and never stored.</p>
+    <p class="intake-sub">The more honest you are, the better your plan. Every woman's situation is different — Bianca meets you where you are. Please avoid entering account numbers or other sensitive identifiers. Your budget details are sent to our AI provider to generate a reply.</p>
 
     <!-- Income -->
     <div class="card">
@@ -768,6 +769,8 @@ function checkCode(){
 async function saveCode(){
   const val=document.getElementById('code-input').value.trim().toUpperCase();
   if(val.length < 12) return;
+  const errorEl=document.getElementById('code-error');
+  errorEl.textContent='';
   const button=document.getElementById('code-btn');
   button.disabled=true;
   try {
@@ -776,7 +779,7 @@ async function saveCode(){
     if(!response.ok || !data.valid) throw new Error(data.error || 'Could not verify your code. Please try again.');
     window._biancaCode=val;
     showScreen('intake');
-  } catch(e) { showError(e.message || 'Could not verify your code. Please try again.'); }
+  } catch(e) { errorEl.textContent=e.message || 'Could not verify your code. Please try again.'; }
   finally { checkCode(); }
 }
 </script>
