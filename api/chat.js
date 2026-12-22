@@ -1,4 +1,6 @@
 module.exports = async (req, res) => {
+  let reservation = null;
+  let releaseReservation = async () => {};
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -55,44 +57,40 @@ module.exports = async (req, res) => {
 
     if (isValidation) return res.status(200).json({ valid: true, tier: record.tier });
 
-    // Reset monthly usage if needed
-    const today = new Date();
-    const resetDate = new Date(record.reset_date);
-    let currentUsage = record.messages_used;
-
-    if (today >= resetDate) {
-      const nextReset = new Date(today.getFullYear(), today.getMonth() + 1, 1)
-        .toISOString().split('T')[0];
-      const resetRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}`,
-        {
-          method: 'PATCH',
-          headers: {
-            'apikey': SUPABASE_KEY,
-            ...(SUPABASE_KEY.startsWith('sb_secret_') ? {} : { 'Authorization': `Bearer ${SUPABASE_KEY}` }),
-            'Content-Type': 'application/json',
-            'Prefer': 'return=minimal'
-          },
-          body: JSON.stringify({ messages_used: 0, reset_date: nextReset })
-        }
-      );
-      if (!resetRes.ok) return res.status(503).json({ error: 'Could not update usage right now. Please try again later.' });
-      currentUsage = 0;
-    }
-
-    // Check limit
-    const isUnlimited = record.messages_limit >= 999999;
-    if (!isUnlimited && currentUsage >= record.messages_limit) {
-      const resetFormatted = new Date(record.reset_date)
-        .toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+    // Reserve one message atomically before paying for an AI response.
+    const authHeaders = {
+      'apikey': SUPABASE_KEY,
+      ...(SUPABASE_KEY.startsWith('sb_secret_') ? {} : { 'Authorization': `Bearer ${SUPABASE_KEY}` }),
+      'Content-Type': 'application/json'
+    };
+    const reserveRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/reserve_bianca_message`, {
+      method: 'POST', headers: authHeaders, body: JSON.stringify({ p_code: cleanCode })
+    });
+    if (!reserveRes.ok) return res.status(503).json({ error: 'Could not check usage right now. Please try again later.' });
+    reservation = await reserveRes.json();
+    if (reservation.status === 'invalid') return res.status(401).json({ error: 'Access code not recognized.' });
+    if (reservation.status === 'inactive') return res.status(403).json({ error: 'Code deactivated.' });
+    if (reservation.status === 'limit') {
+      const resetFormatted = new Date(reservation.reset_date + 'T12:00:00Z')
+        .toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
       return res.status(429).json({
         error: 'limit_reached',
-        messages_used: currentUsage,
-        messages_limit: record.messages_limit,
+        messages_used: reservation.used,
+        messages_limit: reservation.limit,
         reset_date: resetFormatted,
         upgrade_url: UPGRADE_URL
       });
     }
+    if (reservation.status !== 'ok') throw new Error('Invalid quota response');
+    const reservedUsage = reservation;
+    releaseReservation = async () => {
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/rpc/release_bianca_message`, {
+          method: 'POST', headers: authHeaders,
+          body: JSON.stringify({ p_code: cleanCode, p_reset_date: reservedUsage.reset_date })
+        });
+      } catch (_) { /* A failed refund must not expose internal details to the client. */ }
+    };
 
     // Call Anthropic
     const anthropicRes = await fetch('https://api.anthropic.com/v1/messages', {
@@ -104,51 +102,32 @@ module.exports = async (req, res) => {
       },
       body: JSON.stringify({
         model: 'claude-sonnet-4-6',
-        max_tokens: 2000,
+        max_tokens: 2400,
         messages
       })
     });
     const anthropicData = await anthropicRes.json();
 
-    if (anthropicData.error) {
-      return res.status(500).json({ error: 'Anthropic error: ' + anthropicData.error.message });
-    }
-
+    if (!anthropicRes.ok || anthropicData.error) throw new Error('AI provider unavailable');
+    if (anthropicData.stop_reason === 'max_tokens') throw new Error('AI response incomplete');
     const textBlock = anthropicData.content && anthropicData.content.find(b => b.type === 'text');
-    if (!textBlock || !textBlock.text) {
-      return res.status(500).json({ error: 'Empty Anthropic response. Raw: ' + JSON.stringify(anthropicData).slice(0, 300) });
-    }
+    if (!textBlock || !textBlock.text) throw new Error('Empty AI response');
 
-    // Update usage
-    const usageRes = await fetch(
-      `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}`,
-      {
-        method: 'PATCH',
-        headers: {
-          'apikey': SUPABASE_KEY,
-          ...(SUPABASE_KEY.startsWith('sb_secret_') ? {} : { 'Authorization': `Bearer ${SUPABASE_KEY}` }),
-          'Content-Type': 'application/json',
-          'Prefer': 'return=minimal'
-        },
-        body: JSON.stringify({ messages_used: currentUsage + 1 })
-      }
-    );
-
-    if (!usageRes.ok) return res.status(503).json({ error: 'Could not update usage right now. Please try again later.' });
-
+    reservation = null;
     return res.status(200).json({
       text: textBlock.text,
       usage: {
-        used: currentUsage + 1,
-        limit: record.messages_limit,
-        unlimited: isUnlimited,
-        tier: record.tier,
-        reset_date: record.reset_date
+        used: reservedUsage.used,
+        limit: reservedUsage.limit,
+        unlimited: reservedUsage.limit >= 999999,
+        tier: reservedUsage.tier,
+        reset_date: reservedUsage.reset_date
       }
     });
 
   } catch (e) {
-    return res.status(500).json({
+    if (reservation?.status === 'ok') await releaseReservation();
+    return res.status(503).json({
       error: 'Something went wrong. Please try again later.'
     });
   }
