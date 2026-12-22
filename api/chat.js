@@ -10,12 +10,13 @@ module.exports = async (req, res) => {
     const body = req.body || {};
     const messages = body.messages;
     const code = body.code;
+    const isValidation = body.action === 'validate';
 
-    if (!messages || !Array.isArray(messages)) {
-      return res.status(400).json({ error: 'Step 1 failed: messages missing or not array. Body was: ' + JSON.stringify(body).slice(0, 200) });
+    if (!isValidation && (!messages || !Array.isArray(messages) || messages.length > 40 || messages.some(m => !['user', 'assistant'].includes(m?.role) || typeof m?.content !== 'string' || m.content.length > 16000))) {
+      return res.status(400).json({ error: 'Invalid conversation. Please refresh and try again.' });
     }
-    if (!code) {
-      return res.status(400).json({ error: 'Step 2 failed: code missing.' });
+    if (typeof code !== 'string' || code.length < 12 || code.length > 128) {
+      return res.status(400).json({ error: 'Enter a valid access code.' });
     }
 
     const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
@@ -24,9 +25,7 @@ module.exports = async (req, res) => {
     const UPGRADE_URL = process.env.UPGRADE_URL || 'https://your-gumroad-link.com';
     const cleanCode = code.trim().toUpperCase();
 
-    if (!SUPABASE_URL) return res.status(500).json({ error: 'Step 3 failed: SUPABASE_URL not set.' });
-if (!SUPABASE_KEY) return res.status(500).json({ error: 'Step 4 failed: SUPABASE_SERVICE_KEY not set.' });
-    if (!ANTHROPIC_KEY) return res.status(500).json({ error: 'Step 5 failed: ANTHROPIC_API_KEY not set.' });
+    if (!SUPABASE_URL || !SUPABASE_KEY || (!ANTHROPIC_KEY && !isValidation)) return res.status(503).json({ error: 'Bianca is temporarily unavailable. Please try again later.' });
 
     // Supabase lookup
     const lookupRes = await fetch(
@@ -39,19 +38,22 @@ if (!SUPABASE_KEY) return res.status(500).json({ error: 'Step 4 failed: SUPABASE
         }
       }
     );
+    if (!lookupRes.ok) return res.status(503).json({ error: 'Could not check access right now. Please try again later.' });
     const records = await lookupRes.json();
 
     if (!Array.isArray(records)) {
-      return res.status(500).json({ error: 'Step 6 failed: Supabase returned non-array: ' + JSON.stringify(records) });
+      return res.status(503).json({ error: 'Could not check access right now. Please try again later.' });
     }
     if (records.length === 0) {
-      return res.status(401).json({ error: 'Step 7 failed: Code not found: ' + cleanCode });
+      return res.status(401).json({ error: 'Access code not recognized. Check the code and try again.' });
     }
 
     const record = records[0];
     if (!record.active) {
       return res.status(403).json({ error: 'Code deactivated.' });
     }
+
+    if (isValidation) return res.status(200).json({ valid: true, tier: record.tier });
 
     // Reset monthly usage if needed
     const today = new Date();
@@ -61,7 +63,7 @@ if (!SUPABASE_KEY) return res.status(500).json({ error: 'Step 4 failed: SUPABASE
     if (today >= resetDate) {
       const nextReset = new Date(today.getFullYear(), today.getMonth() + 1, 1)
         .toISOString().split('T')[0];
-      await fetch(
+      const resetRes = await fetch(
         `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}`,
         {
           method: 'PATCH',
@@ -74,6 +76,7 @@ if (!SUPABASE_KEY) return res.status(500).json({ error: 'Step 4 failed: SUPABASE
           body: JSON.stringify({ messages_used: 0, reset_date: nextReset })
         }
       );
+      if (!resetRes.ok) return res.status(503).json({ error: 'Could not update usage right now. Please try again later.' });
       currentUsage = 0;
     }
 
@@ -117,7 +120,7 @@ if (!SUPABASE_KEY) return res.status(500).json({ error: 'Step 4 failed: SUPABASE
     }
 
     // Update usage
-    await fetch(
+    const usageRes = await fetch(
       `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}`,
       {
         method: 'PATCH',
@@ -130,6 +133,8 @@ if (!SUPABASE_KEY) return res.status(500).json({ error: 'Step 4 failed: SUPABASE
         body: JSON.stringify({ messages_used: currentUsage + 1 })
       }
     );
+
+    if (!usageRes.ok) return res.status(503).json({ error: 'Could not update usage right now. Please try again later.' });
 
     return res.status(200).json({
       text: textBlock.text,
@@ -144,8 +149,7 @@ if (!SUPABASE_KEY) return res.status(500).json({ error: 'Step 4 failed: SUPABASE
 
   } catch (e) {
     return res.status(500).json({
-      error: 'Uncaught error: ' + e.message,
-      stack: e.stack ? e.stack.slice(0, 500) : 'no stack'
+      error: 'Something went wrong. Please try again later.'
     });
   }
 };
