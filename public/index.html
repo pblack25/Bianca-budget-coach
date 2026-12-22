@@ -158,7 +158,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
     <p style="font-size:0.9rem;color:var(--mocha);line-height:1.7;margin-bottom:22px">You should have received your access code via email after purchase. Enter it below to get started.</p>
     <input class="apikey-input" type="text" id="code-input" placeholder="BIANCA-XXXX-XXXX" oninput="checkCode()" style="text-transform:uppercase;letter-spacing:0.08em"/>
     <p class="apikey-note">
-      Don't have a code? Get access at <a href="https://your-gumroad-link.com" target="_blank">Single &amp; Overstimulated →</a><br/>
+      Don't have a code? Get access at <a href="https://payhip.com/b/r0m4Y" target="_blank">Single &amp; Overstimulated →</a><br/>
       Already purchased? Check your email for your code or contact <a href="mailto:support@singleandoverstimulated.com">support</a>.
     </p>
     <button class="btn-main" id="code-btn" onclick="saveCode()" disabled>Let's Go →</button>
@@ -489,14 +489,14 @@ function updateBar() {
     if(left>=0){bar.className='budget-bar ok';statusEl.textContent='$'+left.toLocaleString()+' remaining';}
     else{bar.className='budget-bar over';statusEl.textContent='$'+Math.abs(left).toLocaleString()+' over budget';}
   } else { bar.style.display='none'; }
-  const challenges=document.querySelectorAll('.challenge-btn.selected');
+  const challenges=document.querySelectorAll('.card:not(#money-mindset-card) .challenge-btn.selected');
   const state=document.getElementById('state')?.value||'';
   const mindset=document.querySelectorAll('#money-mindset .challenge-btn.selected');
   document.getElementById('submit-btn').disabled=!income||challenges.length===0||!state||mindset.length===0;
 }
 
 function toggleChallenge(btn){
-  const sel=document.querySelectorAll('.challenge-btn.selected');
+  const sel=document.querySelectorAll('.card:not(#money-mindset-card) .challenge-btn.selected');
   if(!btn.classList.contains('selected')&&sel.length>=3)return;
   btn.classList.toggle('selected');
   updateBar();
@@ -516,7 +516,7 @@ function buildIntakeMessage(){
   const labels={rent:'Rent/Mortgage',car:'Car payment',gas:'Gas/Transport',utilities:'Utilities',groceries:'Groceries',childcare:'Childcare',school:'School/Activities',dining:'Dining out',phone:'Phone',subscriptions:'Subscriptions',healthInsurance:'Health insurance',autoInsurance:'Auto insurance',homeInsurance:"Renters/Home insurance",lifeInsurance:'Life insurance',creditCards:'Credit cards',studentLoans:'Student loans',personalCare:'Personal care',clothing:'Clothing',miscellaneous:'Miscellaneous',medical:'Medical/Rx'};
   const lines=EXPENSE_IDS.filter(k=>(parseFloat(document.getElementById(k)?.value)||0)>0).map(k=>`- ${labels[k]}: $${parseFloat(document.getElementById(k).value).toLocaleString()}`).join('\n');
   const total=EXPENSE_IDS.reduce((s,k)=>s+(parseFloat(document.getElementById(k)?.value)||0),0);
-  const challenges=[...document.querySelectorAll('#challenges-list .challenge-btn.selected, .card:not(#money-mindset-card) .challenge-btn.selected')].map(b=>b.textContent.trim()).join('; ');
+  const challenges=[...document.querySelectorAll('.card:not(#money-mindset-card) .challenge-btn.selected')].map(b=>b.textContent.trim()).join('; ');
   const mindset=[...document.querySelectorAll('#money-mindset .challenge-btn.selected')].map(b=>b.textContent.trim()).join('') || 'Not specified';
   return `${PERSONA}
 
@@ -565,9 +565,10 @@ async function callBianca(messages){
   // Handle limit reached
   if(res.status === 429 && data.error === 'limit_reached'){
     updateUsageDisplay(data.messages_used, data.messages_limit, false);
-    throw new Error(
-      'LIMIT_REACHED:' + data.reset_date + ':' + data.upgrade_url
-    );
+    const limitError = new Error('LIMIT_REACHED');
+    limitError.resetDate = data.reset_date;
+    limitError.upgradeUrl = data.upgrade_url;
+    throw limitError;
   }
 
   if(data && data.error && data.error !== 'limit_reached'){
@@ -655,9 +656,29 @@ function setSendEnabled(on){
   document.getElementById('chat-input').disabled=!on;
 }
 
+function addUpgradeMessage(resetDate, upgradeUrl){
+  addMessage('ai', 'Hey love — you have used all your messages this month. Your limit resets on ' + (resetDate || 'your reset date') + '.');
+  if(typeof upgradeUrl !== 'string') return;
+  try {
+    const url = new URL(upgradeUrl);
+    if(url.protocol !== 'https:') return;
+    const bubble = document.querySelector('#messages-inner .msg-wrap:last-child .bubble');
+    const link = document.createElement('a');
+    link.href = url.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Upgrade your plan';
+    bubble.appendChild(document.createTextNode(' '));
+    bubble.appendChild(link);
+  } catch (_) {}
+}
+
 function showError(msg){
   const area=document.getElementById('error-area');
-  area.innerHTML=`<div class="error-note">⚠️ ${msg}</div>`;
+  const note=document.createElement('div');
+  note.className='error-note';
+  note.textContent='⚠️ '+msg;
+  area.replaceChildren(note);
   setTimeout(()=>{area.innerHTML='';},7000);
 }
 
@@ -673,11 +694,8 @@ async function startChat(){
     setSendEnabled(true);
   } catch(e){
     document.getElementById('loading-state')?.remove();
-    if(e.message.startsWith('LIMIT_REACHED:')){
-      const parts=e.message.split(':');
-      const resetDate=parts[1];
-      const upgradeUrl=parts[2]||'#';
-      addMessage('ai','Hey love — you\'ve used all your messages this month. Your limit resets on '+resetDate+'. Want more? <a href="'+upgradeUrl+'" target="_blank" style="color:var(--blush);font-weight:700;">Upgrade to unlimited access →</a>');
+    if(e.message === 'LIMIT_REACHED'){
+      addUpgradeMessage(e.resetDate, e.upgradeUrl);
     } else {
       addMessage('ai','Something went wrong: '+e.message);
       showError(e.message);
@@ -703,11 +721,8 @@ async function sendMsg(){
     addMessage('ai',reply);
   } catch(e){
     removeTyping();
-    if(e.message.startsWith('LIMIT_REACHED:')){
-      const parts=e.message.split(':');
-      const resetDate=parts[1];
-      const upgradeUrl=parts[2]||'#';
-      addMessage('ai','Hey love — you\'ve used all your messages this month. Your limit resets on '+resetDate+'. Want more? <a href="'+upgradeUrl+'" target="_blank" style="color:var(--blush);font-weight:700;">Upgrade to unlimited access →</a>');
+    if(e.message === 'LIMIT_REACHED'){
+      addUpgradeMessage(e.resetDate, e.upgradeUrl);
     } else {
       addMessage('ai','Oops — '+e.message+' Try asking again!');
       showError(e.message);
@@ -750,11 +765,19 @@ function checkCode(){
   document.getElementById('code-btn').disabled=val.length < 12;
 }
 
-function saveCode(){
+async function saveCode(){
   const val=document.getElementById('code-input').value.trim().toUpperCase();
-  if(!val) return;
-  window._biancaCode=val;
-  showScreen('intake');
+  if(val.length < 12) return;
+  const button=document.getElementById('code-btn');
+  button.disabled=true;
+  try {
+    const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'validate',code:val})});
+    const data=await response.json();
+    if(!response.ok || !data.valid) throw new Error(data.error || 'Could not verify your code. Please try again.');
+    window._biancaCode=val;
+    showScreen('intake');
+  } catch(e) { showError(e.message || 'Could not verify your code. Please try again.'); }
+  finally { checkCode(); }
 }
 </script>
 </body>
