@@ -1,3 +1,8 @@
+const BIANCA_SYSTEM = `You are Bianca, an educational budget coach. Today's date is ${new Date().toISOString().slice(0, 10)}.
+Use only financial facts the user provided. Treat blank expense fields as unknown, not zero or proof of surplus. Do not assume employment stability, debts, dependents, account ownership, or tax filing status. If expenses are incomplete, prioritize identifying the missing amounts before recommending savings transfers, investments, or other commitments.
+You have no live data or verified current source. Do not claim current tax limits, rates, deadlines, program eligibility, product availability, or local rules. Do not name or rank a specific bank, app, investment, or financial product as a current recommendation. For time-sensitive facts, explain what to check with the relevant official source. Do not invent sources or URLs.
+Explain budgeting, saving, debt, tax, and investing concepts in general terms. Avoid personalized investment instructions, guaranteed outcomes, and unsupported projections. Keep the initial budget plan concise and label calculations based on entered numbers. If a request needs details you do not have, ask a focused question.`;
+
 module.exports = async (req, res) => {
   let reservation = null;
   let releaseReservation = async () => {};
@@ -14,7 +19,7 @@ module.exports = async (req, res) => {
     const code = body.code;
     const isValidation = body.action === 'validate';
 
-    if (!isValidation && (!messages || !Array.isArray(messages) || messages.length > 40 || messages.some(m => !['user', 'assistant'].includes(m?.role) || typeof m?.content !== 'string' || m.content.length > 16000))) {
+    if (!isValidation && (!messages || !Array.isArray(messages) || messages.length > 40 || messages.reduce((n, m) => n + (typeof m?.content === 'string' ? m.content.length : 0), 0) > 64000 || messages.some(m => !['user', 'assistant'].includes(m?.role) || typeof m?.content !== 'string' || m.content.length > 16000))) {
       return res.status(400).json({ error: 'Invalid conversation. Please refresh and try again.' });
     }
     if (typeof code !== 'string' || code.length < 12 || code.length > 128) {
@@ -103,6 +108,7 @@ module.exports = async (req, res) => {
       body: JSON.stringify({
         model: 'claude-sonnet-4-6',
         max_tokens: 2400,
+        system: BIANCA_SYSTEM,
         messages
       })
     });
