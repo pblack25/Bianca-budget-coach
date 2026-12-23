@@ -449,7 +449,7 @@ RESPONSE FORMAT for initial budget plan:
 1. ONE line that meets her where she is emotionally based on her money mindset — make it real, not a greeting card
 2. **BUDGET SNAPSHOT** — her actual numbers with % of income, flag anything out of balance
 3. **TOP 3 PRIORITIES** — specific to her numbers and life situation, in order of urgency
-4. **THIS MONTH'S MOVES** — 3 specific actionable steps with real dollar amounts from her budget
+4. **THIS MONTH'S MOVES** — 3 actions grounded in entered facts. If expenses are incomplete, gather missing amounts; do not suggest a specific savings transfer, account opening, or investment amount
 5. One closing line that feels human
 
 RULES:
@@ -487,7 +487,7 @@ function updateBar() {
     bar.style.display='flex';
     totalEl.textContent='$'+total.toLocaleString();
     const left=income-total;
-    if(left>=0){bar.className='budget-bar ok';statusEl.textContent='$'+left.toLocaleString()+' remaining';}
+    if(left>=0){bar.className='budget-bar ok';statusEl.textContent='$'+left.toLocaleString()+' unaccounted for';}
     else{bar.className='budget-bar over';statusEl.textContent='$'+Math.abs(left).toLocaleString()+' over budget';}
   } else { bar.style.display='none'; }
   const challenges=document.querySelectorAll('.card:not(#money-mindset-card) .challenge-btn.selected');
@@ -515,7 +515,9 @@ function buildIntakeMessage(){
   const state=document.getElementById('state').value||'Not specified';
   const city=document.getElementById('city').value||'Not specified';
   const labels={rent:'Rent/Mortgage',car:'Car payment',gas:'Gas/Transport',utilities:'Utilities',groceries:'Groceries',childcare:'Childcare',school:'School/Activities',dining:'Dining out',phone:'Phone',subscriptions:'Subscriptions',healthInsurance:'Health insurance',autoInsurance:'Auto insurance',homeInsurance:"Renters/Home insurance",lifeInsurance:'Life insurance',creditCards:'Credit cards',studentLoans:'Student loans',personalCare:'Personal care',clothing:'Clothing',miscellaneous:'Miscellaneous',medical:'Medical/Rx'};
-  const lines=EXPENSE_IDS.filter(k=>(parseFloat(document.getElementById(k)?.value)||0)>0).map(k=>`- ${labels[k]}: $${parseFloat(document.getElementById(k).value).toLocaleString()}`).join('\n');
+  const entered=EXPENSE_IDS.filter(k=>document.getElementById(k)?.value !== '');
+  const lines=entered.map(k=>`- ${labels[k]}: $${parseFloat(document.getElementById(k).value).toLocaleString()}`).join('\n');
+  const missing=EXPENSE_IDS.filter(k=>!entered.includes(k)).map(k=>labels[k]).join(', ');
   const total=EXPENSE_IDS.reduce((s,k)=>s+(parseFloat(document.getElementById(k)?.value)||0),0);
   const challenges=[...document.querySelectorAll('.card:not(#money-mindset-card) .challenge-btn.selected')].map(b=>b.textContent.trim()).join('; ');
   const mindset=[...document.querySelectorAll('#money-mindset .challenge-btn.selected')].map(b=>b.textContent.trim()).join('') || 'Not specified';
@@ -527,8 +529,10 @@ My financial situation:
 - Monthly take-home: $${income.toLocaleString()}
 - Kids: ${kids}
 ${lines}
-- Total monthly expenses: $${total.toLocaleString()}
-- Monthly surplus/deficit: $${(income-total).toLocaleString()}
+- Total of entered expenses only: $${total.toLocaleString()}
+- Unaccounted difference after entered expenses (NOT confirmed surplus): $${(income-total).toLocaleString()}
+- Expense categories not entered (unknown, not zero): ${missing || 'None'}
+- If any expense category is unknown, do not recommend a specific savings transfer or financial commitment
 - My relationship with money: ${mindset}
 - My biggest challenges: ${challenges}
 
