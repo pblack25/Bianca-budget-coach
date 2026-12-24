@@ -36,7 +36,7 @@ module.exports = async (req, res) => {
 
     // Supabase lookup
     const lookupRes = await fetch(
-      `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}&select=*`,
+      `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}&select=active,tier&limit=1`,
       {
         headers: {
           'apikey': SUPABASE_KEY,
