@@ -34,33 +34,37 @@ module.exports = async (req, res) => {
 
     if (!SUPABASE_URL || !SUPABASE_KEY || (!ANTHROPIC_KEY && !isValidation)) return res.status(503).json({ error: 'Bianca is temporarily unavailable. Please try again later.' });
 
-    // Supabase lookup
-    const lookupRes = await fetch(
-      `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}&select=active,tier&limit=1`,
-      {
-        headers: {
-          'apikey': SUPABASE_KEY,
-          ...(SUPABASE_KEY.startsWith('sb_secret_') ? {} : { 'Authorization': `Bearer ${SUPABASE_KEY}` }),
-          'Content-Type': 'application/json'
+    // Validation does not reserve a message; chat validation happens in the quota RPC.
+    if (isValidation) {
+      // Supabase lookup
+      const lookupRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}&select=active,tier&limit=1`,
+        {
+          headers: {
+            'apikey': SUPABASE_KEY,
+            ...(SUPABASE_KEY.startsWith('sb_secret_') ? {} : { 'Authorization': `Bearer ${SUPABASE_KEY}` }),
+            'Content-Type': 'application/json'
+          }
         }
+      );
+      if (!lookupRes.ok) return res.status(503).json({ error: 'Could not check access right now. Please try again later.' });
+      const records = await lookupRes.json();
+
+      if (!Array.isArray(records)) {
+        return res.status(503).json({ error: 'Could not check access right now. Please try again later.' });
       }
-    );
-    if (!lookupRes.ok) return res.status(503).json({ error: 'Could not check access right now. Please try again later.' });
-    const records = await lookupRes.json();
+      if (records.length === 0) {
+        return res.status(401).json({ error: 'Access code not recognized. Check the code and try again.' });
+      }
 
-    if (!Array.isArray(records)) {
-      return res.status(503).json({ error: 'Could not check access right now. Please try again later.' });
-    }
-    if (records.length === 0) {
-      return res.status(401).json({ error: 'Access code not recognized. Check the code and try again.' });
-    }
+      const record = records[0];
+      if (!record.active) {
+        return res.status(403).json({ error: 'Code deactivated.' });
+      }
 
-    const record = records[0];
-    if (!record.active) {
-      return res.status(403).json({ error: 'Code deactivated.' });
-    }
+      return res.status(200).json({ valid: true, tier: record.tier });
 
-    if (isValidation) return res.status(200).json({ valid: true, tier: record.tier });
+    }
 
     // Reserve one message atomically before paying for an AI response.
     const authHeaders = {
