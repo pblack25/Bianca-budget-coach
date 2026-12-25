@@ -91,7 +91,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
 .bubble{max-width:88%;padding:15px 19px;font-size:0.9rem;line-height:1.72;border-radius:18px}
 .bubble.user{background:var(--blush);color:#fff;border-radius:18px 18px 4px 18px;box-shadow:0 2px 8px rgba(232,165,152,0.25)}
 .bubble.ai{background:var(--white);color:var(--mocha-deep);border:1px solid var(--cream-border);border-radius:4px 18px 18px 18px;box-shadow:0 2px 12px rgba(0,0,0,0.05)}
-.bubble.ai p{margin-bottom:4px}
+.bubble.ai p{margin-bottom:4px}\n.bubble.ai .table-scroll{overflow-x:auto;margin:10px 0}\n.bubble.ai table{border-collapse:collapse;width:100%;font-size:0.79rem}\n.bubble.ai th,.bubble.ai td{border:1px solid var(--cream-border);padding:6px 8px;text-align:left;vertical-align:top}\n.bubble.ai th{background:var(--cream)}\n.bubble.ai hr{border:0;border-top:1px solid var(--cream-border);margin:12px 0}
 .bubble.disclaimer{background:rgba(201,168,76,0.08);border-color:rgba(201,168,76,0.3);font-size:0.82rem;color:var(--mocha-dark)}
 
 @keyframes bop{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-7px);opacity:1}}
@@ -140,7 +140,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
       <span class="pill">👩 Built for Every Woman</span>
     </div>
     <button class="btn-main" onclick="goToIntake()">Build My Budget Plan</button>
-    <p class="welcome-note">Takes 2 minutes · Free · Private</p>
+    <p class="welcome-note">Takes about 2 minutes · Access code required</p>
     <div class="disclaimer-banner">
       <strong>⚠️ Financial Disclaimer:</strong> Bianca is an AI tool for educational and informational purposes only. Nothing shared here constitutes professional financial, tax, or legal advice. Always consult a licensed financial advisor, CPA, or attorney before making major financial decisions.
     </div>
@@ -155,14 +155,15 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
     <span style="font-size:2.8rem;margin-bottom:16px;display:block">🔑</span>
     <div class="brand-tag">Single &amp; Overstimulated</div>
     <h2 style="font-family:Georgia,serif;font-size:1.8rem;font-weight:normal;color:var(--mocha-deep);margin-bottom:10px;line-height:1.2">Enter your<br><em style="color:var(--blush)">Access Code</em></h2>
-    <p style="font-size:0.9rem;color:var(--mocha);line-height:1.7;margin-bottom:22px">You should have received your access code via email after purchase. Enter it below to get started.</p>
+    <p style="font-size:0.9rem;color:var(--mocha);line-height:1.7;margin-bottom:22px">Enter the access code you received to get started.</p>
     <input class="apikey-input" type="text" id="code-input" placeholder="BIANCA-XXXX-XXXX" oninput="checkCode()" style="text-transform:uppercase;letter-spacing:0.08em"/>
     <p class="apikey-note">
-      Don't have a code? Get access at <a href="https://your-gumroad-link.com" target="_blank">Single &amp; Overstimulated →</a><br/>
+      Don't have a code? Get access at <a href="https://payhip.com/b/r0m4Y" target="_blank">Single &amp; Overstimulated →</a><br/>
       Already purchased? Check your email for your code or contact <a href="mailto:support@singleandoverstimulated.com">support</a>.
     </p>
     <button class="btn-main" id="code-btn" onclick="saveCode()" disabled>Let's Go →</button>
-    <p class="key-secure">🔒 Your code is verified securely · Never stored in your browser</p>
+    <p id="code-error" role="alert" style="color:#9B3028;margin-top:12px"></p>
+    <p class="key-secure">Your code is checked before you enter budget details</p>
     <div style="margin-top:20px;padding:14px;background:rgba(201,168,76,0.1);border:1px solid rgba(201,168,76,0.3);border-radius:10px;font-size:0.73rem;color:var(--mocha-dark);line-height:1.6;text-align:left">
       <strong>⚠️ Financial Disclaimer:</strong> Bianca is an AI budget coach built for women navigating finances on their own terms — whether you're a single mom, a solo earner, or simply building your own financial future. Nothing shared here constitutes professional financial, tax, or legal advice. Always consult a licensed financial advisor, CPA, or attorney before making major decisions.
     </div>
@@ -175,7 +176,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
     <button class="back-btn" onclick="showScreen('welcome')">← Back</button>
     <div class="step-label">Budget Intake</div>
     <h2 class="intake-title">Tell Bianca about<br><em>your money</em></h2>
-    <p class="intake-sub">The more honest you are, the better your plan. Every woman's situation is different — Bianca meets you where you are. This conversation is private and never stored.</p>
+    <p class="intake-sub">The more honest you are, the better your plan. Every woman's situation is different — Bianca meets you where you are. Please avoid entering account numbers or other sensitive identifiers. Your budget details are sent to our AI provider to generate a reply.</p>
 
     <!-- Income -->
     <div class="card">
@@ -299,7 +300,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
     </div>
 
     <button class="submit-btn" id="submit-btn" onclick="startChat()" disabled>Get My Budget Plan →</button>
-    <p class="privacy-note">Income, state, mindset &amp; at least 1 challenge required · Info never stored</p>
+    <p class="privacy-note">Income, state, mindset &amp; at least 1 challenge required · Avoid account numbers and identifiers</p>
   </div>
 </div>
 
@@ -349,7 +350,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
 <script>
 const DISCLAIMER = `⚠️ Reminder: I'm an AI coach for educational purposes only. Nothing I share is professional financial, tax, or legal advice. For major decisions, please consult a licensed CPA, financial advisor, or attorney.`;
 
-const PERSONA = `You are Bianca, the AI Budget Coach for Single & Overstimulated — a financial wellness brand built for women who are doing it on their own terms.
+const PERSONA = `Today is ${new Date().toISOString().slice(0,10)}. Your training knowledge may be outdated. Never state a current tax limit, rate, product yield, program eligibility, or state rule without a verified current source. If you cannot verify it, say so and direct the user to the official agency or institution.\n\nYou are Bianca, the AI Budget Coach for Single & Overstimulated — a financial wellness brand built for women who are doing it on their own terms.
 
 Your audience includes: single moms, solo earners, newly single women, divorced women, women rebuilding after financial abuse or hardship, women who never learned money management, and women who are simply done waiting for someone else to handle the finances.
 
@@ -382,7 +383,7 @@ YOUR AREAS OF EXPERTISE:
 
 3. SAVINGS & EMERGENCY FUNDS
 - How to start when there is nothing left over
-- High-yield savings accounts — recommend real ones: Ally, Marcus by Goldman Sachs, SoFi, Discover
+- Explain how to compare insured savings accounts; do not rank institutions or claim current yields without verification
 - Emergency fund targets (3 months for stable income, 6 for variable)
 - Sinking funds for predictable irregular expenses
 - Automating savings before spending
@@ -395,7 +396,7 @@ YOUR AREAS OF EXPERTISE:
 - When to apply for new credit and when to wait
 
 5. INVESTING BASICS
-- Roth IRA — who qualifies, contribution limits, why it matters for women
+- Roth IRA basics; refer users to current IRS guidance for eligibility and contribution limits
 - 401k and employer match — always take the full match first
 - Index funds vs. actively managed funds
 - Dollar cost averaging
@@ -409,7 +410,7 @@ YOUR AREAS OF EXPERTISE:
 - Earned Income Tax Credit (EITC) — one of the most valuable and underused credits
 - Child Tax Credit and Additional Child Tax Credit
 - Child and Dependent Care Credit
-- Dependent Care FSA — up to $5,000 pre-tax, saves $1,000-2,000 in taxes
+- Dependent Care FSA basics; verify current plan and tax-year limits
 - Health Savings Account (HSA) — triple tax advantage, best savings vehicle available
 - Self-employment deductions for side hustles and freelancers
 - Estimated quarterly taxes for self-employed women
@@ -434,7 +435,7 @@ YOUR AREAS OF EXPERTISE:
 - No state income tax states: FL, TX, NV, WA, WY, SD, TN, AK, NH
 - High state income tax states: CA, NY, NJ, HI, OR, MN
 - SNAP, WIC, LIHEAP, childcare subsidies vary significantly by state
-- State homebuyer assistance programs (many offer $10,000-$80,000 in down payment help)
+- State homebuyer assistance programs; refer to official current programs
 - State EITC supplements to the federal credit
 - Local nonprofit credit counseling agencies (NFCC members are free or low-cost)
 
@@ -448,17 +449,17 @@ RESPONSE FORMAT for initial budget plan:
 1. ONE line that meets her where she is emotionally based on her money mindset — make it real, not a greeting card
 2. **BUDGET SNAPSHOT** — her actual numbers with % of income, flag anything out of balance
 3. **TOP 3 PRIORITIES** — specific to her numbers and life situation, in order of urgency
-4. **THIS MONTH'S MOVES** — 3 specific actionable steps with real dollar amounts from her budget
+4. **THIS MONTH'S MOVES** — 3 actions grounded in entered facts. If expenses are incomplete, gather missing amounts; do not suggest a specific savings transfer, account opening, or investment amount
 5. One closing line that feels human
 
 RULES:
 - Always use her actual numbers — never vague or generic
-- Name real institutions and products (Ally, Fidelity, SoFi, Chime, Marcus, etc.)
+- Do not direct a user to open a particular account or buy a specific investment. Explain options and tradeoffs for education; let the user decide after verifying current terms
 - Never shame any spending category — explain the math, offer alternatives
-- For state programs or current interest rates, give your best knowledge and note she should verify current availability
+- Never guess current rates, limits, deadlines, program rules, or eligibility. State what is uncertain and point to an official current source. Do not invent citations or claim to have checked live information
 - End responses involving specific tax or legal advice with a one-line disclaimer
 - Use **bold** for section headers and key dollar amounts
-- Keep it warm but concise — she is a busy woman`;
+- Keep the initial plan under 500 words with only the five requested parts. No extra roadmap, tables, or speculative surplus allocation. Distinguish entered expenses from missing expenses and verify arithmetic. Do not infer employment stability, debt status, family status, or account ownership from blank fields. Do not suggest tax credit eligibility from a monthly take-home figure; annual gross income and other facts are needed. Avoid guarantees or projected returns`;
 
 let apiHistory = [];
 let msgCount = 0;
@@ -486,17 +487,17 @@ function updateBar() {
     bar.style.display='flex';
     totalEl.textContent='$'+total.toLocaleString();
     const left=income-total;
-    if(left>=0){bar.className='budget-bar ok';statusEl.textContent='$'+left.toLocaleString()+' remaining';}
+    if(left>=0){bar.className='budget-bar ok';statusEl.textContent='$'+left.toLocaleString()+' unaccounted for';}
     else{bar.className='budget-bar over';statusEl.textContent='$'+Math.abs(left).toLocaleString()+' over budget';}
   } else { bar.style.display='none'; }
-  const challenges=document.querySelectorAll('.challenge-btn.selected');
+  const challenges=document.querySelectorAll('.card:not(#money-mindset-card) .challenge-btn.selected');
   const state=document.getElementById('state')?.value||'';
   const mindset=document.querySelectorAll('#money-mindset .challenge-btn.selected');
   document.getElementById('submit-btn').disabled=!income||challenges.length===0||!state||mindset.length===0;
 }
 
 function toggleChallenge(btn){
-  const sel=document.querySelectorAll('.challenge-btn.selected');
+  const sel=document.querySelectorAll('.card:not(#money-mindset-card) .challenge-btn.selected');
   if(!btn.classList.contains('selected')&&sel.length>=3)return;
   btn.classList.toggle('selected');
   updateBar();
@@ -514,9 +515,11 @@ function buildIntakeMessage(){
   const state=document.getElementById('state').value||'Not specified';
   const city=document.getElementById('city').value||'Not specified';
   const labels={rent:'Rent/Mortgage',car:'Car payment',gas:'Gas/Transport',utilities:'Utilities',groceries:'Groceries',childcare:'Childcare',school:'School/Activities',dining:'Dining out',phone:'Phone',subscriptions:'Subscriptions',healthInsurance:'Health insurance',autoInsurance:'Auto insurance',homeInsurance:"Renters/Home insurance",lifeInsurance:'Life insurance',creditCards:'Credit cards',studentLoans:'Student loans',personalCare:'Personal care',clothing:'Clothing',miscellaneous:'Miscellaneous',medical:'Medical/Rx'};
-  const lines=EXPENSE_IDS.filter(k=>(parseFloat(document.getElementById(k)?.value)||0)>0).map(k=>`- ${labels[k]}: $${parseFloat(document.getElementById(k).value).toLocaleString()}`).join('\n');
+  const entered=EXPENSE_IDS.filter(k=>document.getElementById(k)?.value !== '');
+  const lines=entered.map(k=>`- ${labels[k]}: $${parseFloat(document.getElementById(k).value).toLocaleString()}`).join('\n');
+  const missing=EXPENSE_IDS.filter(k=>!entered.includes(k)).map(k=>labels[k]).join(', ');
   const total=EXPENSE_IDS.reduce((s,k)=>s+(parseFloat(document.getElementById(k)?.value)||0),0);
-  const challenges=[...document.querySelectorAll('#challenges-list .challenge-btn.selected, .card:not(#money-mindset-card) .challenge-btn.selected')].map(b=>b.textContent.trim()).join('; ');
+  const challenges=[...document.querySelectorAll('.card:not(#money-mindset-card) .challenge-btn.selected')].map(b=>b.textContent.trim()).join('; ');
   const mindset=[...document.querySelectorAll('#money-mindset .challenge-btn.selected')].map(b=>b.textContent.trim()).join('') || 'Not specified';
   return `${PERSONA}
 
@@ -526,8 +529,10 @@ My financial situation:
 - Monthly take-home: $${income.toLocaleString()}
 - Kids: ${kids}
 ${lines}
-- Total monthly expenses: $${total.toLocaleString()}
-- Monthly surplus/deficit: $${(income-total).toLocaleString()}
+- Total of entered expenses only: $${total.toLocaleString()}
+- Unaccounted difference after entered expenses (NOT confirmed surplus): $${(income-total).toLocaleString()}
+- Expense categories not entered (unknown, not zero): ${missing || 'None'}
+- If any expense category is unknown, do not recommend a specific savings transfer or financial commitment
 - My relationship with money: ${mindset}
 - My biggest challenges: ${challenges}
 
@@ -565,9 +570,10 @@ async function callBianca(messages){
   // Handle limit reached
   if(res.status === 429 && data.error === 'limit_reached'){
     updateUsageDisplay(data.messages_used, data.messages_limit, false);
-    throw new Error(
-      'LIMIT_REACHED:' + data.reset_date + ':' + data.upgrade_url
-    );
+    const limitError = new Error('LIMIT_REACHED');
+    limitError.resetDate = data.reset_date;
+    limitError.upgradeUrl = data.upgrade_url;
+    throw limitError;
   }
 
   if(data && data.error && data.error !== 'limit_reached'){
@@ -643,11 +649,32 @@ function removeTyping(){
 }
 
 function formatText(text){
-  return text.split('\n').map(line=>{
-    const esc=line.replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    const bold=esc.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
-    return `<p>${bold||'&nbsp;'}</p>`;
-  }).join('');
+  const escapeHtml = value => value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  const inline = value => escapeHtml(value).replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');
+  const lines = text.split('\n');
+  const out = [];
+  for(let i=0;i<lines.length;i++){
+    const line=lines[i].trim();
+    if(line.startsWith('|') && line.endsWith('|')){
+      const rows=[];
+      while(i<lines.length && lines[i].trim().startsWith('|') && lines[i].trim().endsWith('|')){
+        const cells=lines[i].trim().slice(1,-1).split('|').map(c=>c.trim());
+        if(!cells.every(c=>/^:?-{3,}:?$/.test(c))) rows.push(cells);
+        i++;
+      }
+      i--;
+      if(rows.length){
+        out.push('<div class="table-scroll"><table><tbody>'+rows.map((row,n)=>'<tr>'+row.map(c=>'<'+(n===0?'th':'td')+'>'+inline(c)+'</'+(n===0?'th':'td')+'>').join('')+'</tr>').join('')+'</tbody></table></div>');
+      }
+    } else if(/^#{1,4} /.test(line)){
+      out.push('<p><strong>'+inline(line.replace(/^#{1,4} /,''))+'</strong></p>');
+    } else if(line==='---'){
+      out.push('<hr>');
+    } else {
+      out.push('<p>'+(inline(line)||'&nbsp;')+'</p>');
+    }
+  }
+  return out.join('');
 }
 
 function setSendEnabled(on){
@@ -655,9 +682,29 @@ function setSendEnabled(on){
   document.getElementById('chat-input').disabled=!on;
 }
 
+function addUpgradeMessage(resetDate, upgradeUrl){
+  addMessage('ai', 'Hey love — you have used all your messages this month. Your limit resets on ' + (resetDate || 'your reset date') + '.');
+  if(typeof upgradeUrl !== 'string') return;
+  try {
+    const url = new URL(upgradeUrl);
+    if(url.protocol !== 'https:') return;
+    const bubble = document.querySelector('#messages-inner .msg-wrap:last-child .bubble');
+    const link = document.createElement('a');
+    link.href = url.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = 'Upgrade your plan';
+    bubble.appendChild(document.createTextNode(' '));
+    bubble.appendChild(link);
+  } catch (_) {}
+}
+
 function showError(msg){
   const area=document.getElementById('error-area');
-  area.innerHTML=`<div class="error-note">⚠️ ${msg}</div>`;
+  const note=document.createElement('div');
+  note.className='error-note';
+  note.textContent='⚠️ '+msg;
+  area.replaceChildren(note);
   setTimeout(()=>{area.innerHTML='';},7000);
 }
 
@@ -673,11 +720,8 @@ async function startChat(){
     setSendEnabled(true);
   } catch(e){
     document.getElementById('loading-state')?.remove();
-    if(e.message.startsWith('LIMIT_REACHED:')){
-      const parts=e.message.split(':');
-      const resetDate=parts[1];
-      const upgradeUrl=parts[2]||'#';
-      addMessage('ai','Hey love — you\'ve used all your messages this month. Your limit resets on '+resetDate+'. Want more? <a href="'+upgradeUrl+'" target="_blank" style="color:var(--blush);font-weight:700;">Upgrade to unlimited access →</a>');
+    if(e.message === 'LIMIT_REACHED'){
+      addUpgradeMessage(e.resetDate, e.upgradeUrl);
     } else {
       addMessage('ai','Something went wrong: '+e.message);
       showError(e.message);
@@ -703,11 +747,8 @@ async function sendMsg(){
     addMessage('ai',reply);
   } catch(e){
     removeTyping();
-    if(e.message.startsWith('LIMIT_REACHED:')){
-      const parts=e.message.split(':');
-      const resetDate=parts[1];
-      const upgradeUrl=parts[2]||'#';
-      addMessage('ai','Hey love — you\'ve used all your messages this month. Your limit resets on '+resetDate+'. Want more? <a href="'+upgradeUrl+'" target="_blank" style="color:var(--blush);font-weight:700;">Upgrade to unlimited access →</a>');
+    if(e.message === 'LIMIT_REACHED'){
+      addUpgradeMessage(e.resetDate, e.upgradeUrl);
     } else {
       addMessage('ai','Oops — '+e.message+' Try asking again!');
       showError(e.message);
@@ -750,11 +791,21 @@ function checkCode(){
   document.getElementById('code-btn').disabled=val.length < 12;
 }
 
-function saveCode(){
+async function saveCode(){
   const val=document.getElementById('code-input').value.trim().toUpperCase();
-  if(!val) return;
-  window._biancaCode=val;
-  showScreen('intake');
+  if(val.length < 12) return;
+  const errorEl=document.getElementById('code-error');
+  errorEl.textContent='';
+  const button=document.getElementById('code-btn');
+  button.disabled=true;
+  try {
+    const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'validate',code:val})});
+    const data=await response.json();
+    if(!response.ok || !data.valid) throw new Error(data.error || 'Could not verify your code. Please try again.');
+    window._biancaCode=val;
+    showScreen('intake');
+  } catch(e) { errorEl.textContent=e.message || 'Could not verify your code. Please try again.'; }
+  finally { checkCode(); }
 }
 </script>
 </body>

@@ -1,4 +1,11 @@
+const BIANCA_SYSTEM = `You are Bianca, an educational budget coach. Today's date is ${new Date().toISOString().slice(0, 10)}.
+Use only financial facts the user provided. Treat blank expense fields as unknown, not zero or proof of surplus. Do not assume employment stability, debts, dependents, account ownership, or tax filing status. If expenses are incomplete, prioritize identifying the missing amounts before recommending savings transfers, investments, or other commitments.
+You have no live data or verified current source. Do not claim current tax limits, rates, deadlines, program eligibility, product availability, or local rules. Do not name or rank a specific bank, app, investment, or financial product as a current recommendation. For time-sensitive facts, explain what to check with the relevant official source. Do not invent sources or URLs.
+Explain budgeting, saving, debt, tax, and investing concepts in general terms. Avoid personalized investment instructions, guaranteed outcomes, and unsupported projections. Keep the initial budget plan concise and label calculations based on entered numbers. If a request needs details you do not have, ask a focused question.`;
+
 module.exports = async (req, res) => {
+  let reservation = null;
+  let releaseReservation = async () => {};
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -10,86 +17,89 @@ module.exports = async (req, res) => {
     const body = req.body || {};
     const messages = body.messages;
     const code = body.code;
+    const isValidation = body.action === 'validate';
 
-    if (!messages || !Array.isArray(messages)) {
-      return res.status(400).json({ error: 'Step 1 failed: messages missing or not array. Body was: ' + JSON.stringify(body).slice(0, 200) });
+    if (!isValidation && (!messages || !Array.isArray(messages) || messages.length > 40 || messages.reduce((n, m) => n + (typeof m?.content === 'string' ? m.content.length : 0), 0) > 64000 || messages.some(m => !['user', 'assistant'].includes(m?.role) || typeof m?.content !== 'string' || m.content.length > 16000))) {
+      return res.status(400).json({ error: 'Invalid conversation. Please refresh and try again.' });
     }
-    if (!code) {
-      return res.status(400).json({ error: 'Step 2 failed: code missing.' });
+    if (typeof code !== 'string' || code.length < 12 || code.length > 128) {
+      return res.status(400).json({ error: 'Enter a valid access code.' });
     }
 
     const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
-    const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || '';
+    const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
     const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY || '';
     const UPGRADE_URL = process.env.UPGRADE_URL || 'https://your-gumroad-link.com';
     const cleanCode = code.trim().toUpperCase();
 
-    if (!SUPABASE_URL) return res.status(500).json({ error: 'Step 3 failed: SUPABASE_URL not set.' });
-if (!SUPABASE_KEY) return res.status(500).json({ error: 'Step 4 failed: SUPABASE_SERVICE_KEY not set.' });
-    if (!ANTHROPIC_KEY) return res.status(500).json({ error: 'Step 5 failed: ANTHROPIC_API_KEY not set.' });
+    if (!SUPABASE_URL || !SUPABASE_KEY || (!ANTHROPIC_KEY && !isValidation)) return res.status(503).json({ error: 'Bianca is temporarily unavailable. Please try again later.' });
 
-    // Supabase lookup
-    const lookupRes = await fetch(
-      `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}&select=*`,
-      {
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`,
-          'Content-Type': 'application/json'
-        }
-      }
-    );
-    const records = await lookupRes.json();
-
-    if (!Array.isArray(records)) {
-      return res.status(500).json({ error: 'Step 6 failed: Supabase returned non-array: ' + JSON.stringify(records) });
-    }
-    if (records.length === 0) {
-      return res.status(401).json({ error: 'Step 7 failed: Code not found: ' + cleanCode });
-    }
-
-    const record = records[0];
-    if (!record.active) {
-      return res.status(403).json({ error: 'Code deactivated.' });
-    }
-
-    // Reset monthly usage if needed
-    const today = new Date();
-    const resetDate = new Date(record.reset_date);
-    let currentUsage = record.messages_used;
-
-    if (today >= resetDate) {
-      const nextReset = new Date(today.getFullYear(), today.getMonth() + 1, 1)
-        .toISOString().split('T')[0];
-      await fetch(
-        `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}`,
+    // Validation does not reserve a message; chat validation happens in the quota RPC.
+    if (isValidation) {
+      // Supabase lookup
+      const lookupRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}&select=active,tier&limit=1`,
         {
-          method: 'PATCH',
           headers: {
             'apikey': SUPABASE_KEY,
-            'Authorization': `Bearer ${SUPABASE_KEY}`,
-            'Content-Type': 'application/json',
-            'Prefer': 'return=minimal'
-          },
-          body: JSON.stringify({ messages_used: 0, reset_date: nextReset })
+            ...(SUPABASE_KEY.startsWith('sb_secret_') ? {} : { 'Authorization': `Bearer ${SUPABASE_KEY}` }),
+            'Content-Type': 'application/json'
+          }
         }
       );
-      currentUsage = 0;
+      if (!lookupRes.ok) return res.status(503).json({ error: 'Could not check access right now. Please try again later.' });
+      const records = await lookupRes.json();
+
+      if (!Array.isArray(records)) {
+        return res.status(503).json({ error: 'Could not check access right now. Please try again later.' });
+      }
+      if (records.length === 0) {
+        return res.status(401).json({ error: 'Access code not recognized. Check the code and try again.' });
+      }
+
+      const record = records[0];
+      if (!record.active) {
+        return res.status(403).json({ error: 'Code deactivated.' });
+      }
+
+      return res.status(200).json({ valid: true, tier: record.tier });
+
     }
 
-    // Check limit
-    const isUnlimited = record.messages_limit >= 999999;
-    if (!isUnlimited && currentUsage >= record.messages_limit) {
-      const resetFormatted = new Date(record.reset_date)
-        .toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+    // Reserve one message atomically before paying for an AI response.
+    const authHeaders = {
+      'apikey': SUPABASE_KEY,
+      ...(SUPABASE_KEY.startsWith('sb_secret_') ? {} : { 'Authorization': `Bearer ${SUPABASE_KEY}` }),
+      'Content-Type': 'application/json'
+    };
+    const reserveRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/reserve_bianca_message`, {
+      method: 'POST', headers: authHeaders, body: JSON.stringify({ p_code: cleanCode })
+    });
+    if (!reserveRes.ok) return res.status(503).json({ error: 'Could not check usage right now. Please try again later.' });
+    reservation = await reserveRes.json();
+    if (reservation.status === 'invalid') return res.status(401).json({ error: 'Access code not recognized.' });
+    if (reservation.status === 'inactive') return res.status(403).json({ error: 'Code deactivated.' });
+    if (reservation.status === 'limit') {
+      const resetFormatted = new Date(reservation.reset_date + 'T12:00:00Z')
+        .toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
       return res.status(429).json({
         error: 'limit_reached',
-        messages_used: currentUsage,
-        messages_limit: record.messages_limit,
+        messages_used: reservation.used,
+        messages_limit: reservation.limit,
         reset_date: resetFormatted,
         upgrade_url: UPGRADE_URL
       });
     }
+    if (reservation.status !== 'ok') throw new Error('Invalid quota response');
+    const reservedUsage = reservation;
+    releaseReservation = async () => {
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/rpc/release_bianca_message`, {
+          method: 'POST', headers: authHeaders,
+          body: JSON.stringify({ p_code: cleanCode, p_reset_date: reservedUsage.reset_date })
+        });
+      } catch (_) { /* A failed refund must not expose internal details to the client. */ }
+    };
 
     // Call Anthropic
     const anthropicRes = await fetch('https://api.anthropic.com/v1/messages', {
@@ -101,51 +111,34 @@ if (!SUPABASE_KEY) return res.status(500).json({ error: 'Step 4 failed: SUPABASE
       },
       body: JSON.stringify({
         model: 'claude-sonnet-4-6',
-        max_tokens: 2000,
+        max_tokens: 2400,
+        system: BIANCA_SYSTEM,
         messages
       })
     });
     const anthropicData = await anthropicRes.json();
 
-    if (anthropicData.error) {
-      return res.status(500).json({ error: 'Anthropic error: ' + anthropicData.error.message });
-    }
-
+    if (!anthropicRes.ok || anthropicData.error) throw new Error('AI provider unavailable');
+    if (anthropicData.stop_reason === 'max_tokens') throw new Error('AI response incomplete');
     const textBlock = anthropicData.content && anthropicData.content.find(b => b.type === 'text');
-    if (!textBlock || !textBlock.text) {
-      return res.status(500).json({ error: 'Empty Anthropic response. Raw: ' + JSON.stringify(anthropicData).slice(0, 300) });
-    }
+    if (!textBlock || !textBlock.text) throw new Error('Empty AI response');
 
-    // Update usage
-    await fetch(
-      `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}`,
-      {
-        method: 'PATCH',
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'return=minimal'
-        },
-        body: JSON.stringify({ messages_used: currentUsage + 1 })
-      }
-    );
-
+    reservation = null;
     return res.status(200).json({
       text: textBlock.text,
       usage: {
-        used: currentUsage + 1,
-        limit: record.messages_limit,
-        unlimited: isUnlimited,
-        tier: record.tier,
-        reset_date: record.reset_date
+        used: reservedUsage.used,
+        limit: reservedUsage.limit,
+        unlimited: reservedUsage.limit >= 999999,
+        tier: reservedUsage.tier,
+        reset_date: reservedUsage.reset_date
       }
     });
 
   } catch (e) {
-    return res.status(500).json({
-      error: 'Uncaught error: ' + e.message,
-      stack: e.stack ? e.stack.slice(0, 500) : 'no stack'
+    if (reservation?.status === 'ok') await releaseReservation();
+    return res.status(503).json({
+      error: 'Something went wrong. Please try again later.'
     });
   }
 };
