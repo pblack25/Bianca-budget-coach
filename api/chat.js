@@ -36,6 +36,24 @@ module.exports = async (req, res) => {
 
     // Validation does not reserve a message; chat validation happens in the quota RPC.
     if (isValidation) {
+      // Enable only after validate_bianca_code has been applied and tested.
+      if (process.env.BIANCA_VALIDATION_RPC === '1') {
+        const validationRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/validate_bianca_code`, {
+          method: 'POST',
+          headers: {
+            'apikey': SUPABASE_KEY,
+            ...(SUPABASE_KEY.startsWith('sb_secret_') ? {} : { 'Authorization': `Bearer ${SUPABASE_KEY}` }),
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ p_code: cleanCode })
+        });
+        if (!validationRes.ok) return res.status(503).json({ error: 'Could not check access right now. Please try again later.' });
+        const validation = await validationRes.json();
+        if (validation?.status === 'invalid') return res.status(401).json({ error: 'Access code not recognized. Check the code and try again.' });
+        if (validation?.status === 'inactive') return res.status(403).json({ error: 'Code deactivated.' });
+        if (validation?.status !== 'ok' || typeof validation.tier !== 'string') return res.status(503).json({ error: 'Could not check access right now. Please try again later.' });
+        return res.status(200).json({ valid: true, tier: validation.tier });
+      }
       // Supabase lookup
       const lookupRes = await fetch(
         `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}&select=active,tier&limit=1`,
