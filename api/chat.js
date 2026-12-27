@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
     const code = body.code;
     const isValidation = body.action === 'validate';
 
-    if (!isValidation && (!messages || !Array.isArray(messages) || messages.length > 40 || messages.reduce((n, m) => n + (typeof m?.content === 'string' ? m.content.length : 0), 0) > 64000 || messages.some(m => !['user', 'assistant'].includes(m?.role) || typeof m?.content !== 'string' || m.content.length > 16000))) {
+    if (!isValidation && (!messages || !Array.isArray(messages) || messages.length === 0 || messages.length > 40 || messages[0]?.role !== 'user' || messages[messages.length - 1]?.role !== 'user' || !messages[messages.length - 1]?.content?.trim() || messages.reduce((n, m) => n + (typeof m?.content === 'string' ? m.content.length : 0), 0) > 64000 || messages.some(m => !['user', 'assistant'].includes(m?.role) || typeof m?.content !== 'string' || m.content.length > 16000))) {
       return res.status(400).json({ error: 'Invalid conversation. Please refresh and try again.' });
     }
     if (typeof code !== 'string' || code.length < 12 || code.length > 128) {
