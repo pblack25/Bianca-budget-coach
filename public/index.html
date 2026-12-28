@@ -184,7 +184,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
       <div class="grid-2">
         <div>
           <label class="field-label">Monthly Take-Home *</label>
-          <input type="number" id="income" placeholder="$0" oninput="updateBar()"/>
+          <input type="number" min="0" step="0.01" id="income" placeholder="$0" oninput="updateBar()"/>
         </div>
         <div>
           <label class="field-label">Number of Kids</label>
@@ -222,10 +222,10 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
     <div class="card">
       <div class="card-head">🏠 Housing &amp; Transportation</div>
       <div class="grid-2">
-        <div><label class="field-label">🏠 Rent / Mortgage</label><input type="number" id="rent" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">🚗 Car Payment</label><input type="number" id="car" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">⛽ Gas / Transport</label><input type="number" id="gas" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">💡 Utilities</label><input type="number" id="utilities" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">🏠 Rent / Mortgage</label><input type="number" min="0" step="0.01" id="rent" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">🚗 Car Payment</label><input type="number" min="0" step="0.01" id="car" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">⛽ Gas / Transport</label><input type="number" min="0" step="0.01" id="gas" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">💡 Utilities</label><input type="number" min="0" step="0.01" id="utilities" placeholder="$0" oninput="updateBar()"/></div>
       </div>
     </div>
 
@@ -233,10 +233,10 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
     <div class="card">
       <div class="card-head">👶 Family &amp; Food</div>
       <div class="grid-2">
-        <div><label class="field-label">🛒 Groceries</label><input type="number" id="groceries" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">👶 Childcare</label><input type="number" id="childcare" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">🏫 School / Activities</label><input type="number" id="school" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">🍽️ Dining Out</label><input type="number" id="dining" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">🛒 Groceries</label><input type="number" min="0" step="0.01" id="groceries" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">👶 Childcare</label><input type="number" min="0" step="0.01" id="childcare" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">🏫 School / Activities</label><input type="number" min="0" step="0.01" id="school" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">🍽️ Dining Out</label><input type="number" min="0" step="0.01" id="dining" placeholder="$0" oninput="updateBar()"/></div>
       </div>
     </div>
 
@@ -244,12 +244,12 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
     <div class="card">
       <div class="card-head">📱 Bills &amp; Insurance</div>
       <div class="grid-2">
-        <div><label class="field-label">📱 Phone</label><input type="number" id="phone" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">📺 Subscriptions</label><input type="number" id="subscriptions" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">🏥 Health Insurance</label><input type="number" id="healthInsurance" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">🚘 Auto Insurance</label><input type="number" id="autoInsurance" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">🏠 Renters / Home Ins.</label><input type="number" id="homeInsurance" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">🛡️ Life Insurance</label><input type="number" id="lifeInsurance" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">📱 Phone</label><input type="number" min="0" step="0.01" id="phone" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">📺 Subscriptions</label><input type="number" min="0" step="0.01" id="subscriptions" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">🏥 Health Insurance</label><input type="number" min="0" step="0.01" id="healthInsurance" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">🚘 Auto Insurance</label><input type="number" min="0" step="0.01" id="autoInsurance" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">🏠 Renters / Home Ins.</label><input type="number" min="0" step="0.01" id="homeInsurance" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">🛡️ Life Insurance</label><input type="number" min="0" step="0.01" id="lifeInsurance" placeholder="$0" oninput="updateBar()"/></div>
       </div>
     </div>
 
@@ -257,12 +257,12 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
     <div class="card">
       <div class="card-head">💳 Debt &amp; Personal</div>
       <div class="grid-2">
-        <div><label class="field-label">💳 Credit Cards</label><input type="number" id="creditCards" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">🎓 Student Loans</label><input type="number" id="studentLoans" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">💄 Personal Care</label><input type="number" id="personalCare" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">👗 Clothing</label><input type="number" id="clothing" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">📦 Miscellaneous</label><input type="number" id="miscellaneous" placeholder="$0" oninput="updateBar()"/></div>
-        <div><label class="field-label">💊 Medical / Rx</label><input type="number" id="medical" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">💳 Credit Cards</label><input type="number" min="0" step="0.01" id="creditCards" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">🎓 Student Loans</label><input type="number" min="0" step="0.01" id="studentLoans" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">💄 Personal Care</label><input type="number" min="0" step="0.01" id="personalCare" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">👗 Clothing</label><input type="number" min="0" step="0.01" id="clothing" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">📦 Miscellaneous</label><input type="number" min="0" step="0.01" id="miscellaneous" placeholder="$0" oninput="updateBar()"/></div>
+        <div><label class="field-label">💊 Medical / Rx</label><input type="number" min="0" step="0.01" id="medical" placeholder="$0" oninput="updateBar()"/></div>
       </div>
       <div id="budget-bar" class="budget-bar" style="display:none">
         <span class="bleft">Total expenses: <strong id="total-amt">$0</strong></span>
@@ -300,6 +300,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
     </div>
 
     <button class="submit-btn" id="submit-btn" onclick="startChat()" disabled>Get My Budget Plan →</button>
+    <p id="amount-error" class="privacy-note" role="alert"></p>
     <p class="privacy-note">Income, state, mindset &amp; at least 1 challenge required · Avoid account numbers and identifiers</p>
   </div>
 </div>
@@ -477,13 +478,24 @@ function showScreen(id) {
   window.scrollTo(0,0);
 }
 
+function validMoneyInputs(){
+  return ['income', ...EXPENSE_IDS].every(id => {
+    const value=document.getElementById(id)?.value ?? '';
+    if(value==='') return true;
+    const amount=Number(value);
+    return Number.isFinite(amount) && amount>=0 && Number.isSafeInteger(Math.round(amount*100));
+  });
+}
+
 function updateBar() {
+  const validAmounts=validMoneyInputs();
+  document.getElementById('amount-error').textContent=validAmounts ? '' : 'Enter non-negative amounts in the money fields.';
   const income = parseFloat(document.getElementById('income').value)||0;
   const total = EXPENSE_IDS.reduce((s,k)=>s+(parseFloat(document.getElementById(k)?.value)||0),0);
   const bar = document.getElementById('budget-bar');
   const totalEl = document.getElementById('total-amt');
   const statusEl = document.getElementById('budget-status');
-  if(income>0){
+  if(income>0 && validAmounts){
     bar.style.display='flex';
     totalEl.textContent='$'+total.toLocaleString();
     const left=income-total;
@@ -493,7 +505,7 @@ function updateBar() {
   const challenges=document.querySelectorAll('.card:not(#money-mindset-card) .challenge-btn.selected');
   const state=document.getElementById('state')?.value||'';
   const mindset=document.querySelectorAll('#money-mindset .challenge-btn.selected');
-  document.getElementById('submit-btn').disabled=!income||challenges.length===0||!state||mindset.length===0;
+  document.getElementById('submit-btn').disabled=!validAmounts||!income||challenges.length===0||!state||mindset.length===0;
 }
 
 function toggleChallenge(btn){
@@ -709,6 +721,8 @@ function showError(msg){
 }
 
 async function startChat(){
+  updateBar();
+  if(document.getElementById('submit-btn').disabled) return;
   showScreen('chat');
   const intakeMsg=buildIntakeMessage();
   apiHistory=[{role:'user',content:intakeMsg}];
