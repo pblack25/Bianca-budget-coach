@@ -17,3 +17,7 @@ The access-code schema is tracked in `supabase/migrations`. This document intent
 - No `pro` codes currently exist in the connected Supabase project. Each code's monthly allowance is stored in `messages_limit`; the app does not define a paid-tier default or purchase-to-code issuance flow.
 - Founder requirement: a paid plan must allow materially more than five AI replies per month. Provisional planning target: 100 replies per month, pending founder review and measured usage costs. Do not advertise or issue a paid allowance until the entitlement and checkout flow are verified.
 - The initial budget plan consumes one reply.
+
+## Financial guidance acceptance check
+
+Bianca should give practical, conditional guidance on high-yield savings accounts, possible tax benefits, confirmed surplus, and debt payoff rather than stop at budget arithmetic. The server prompt now asks for this while withholding unverified current rates, tax-year rules, and eligibility conclusions. Before marketing "current" rates or tax deductions, add a dated, maintained source workflow and review actual outputs against synthetic cases. Founder financial-content review remains required.
