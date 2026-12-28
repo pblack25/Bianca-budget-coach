@@ -10,3 +10,10 @@ This branch tests the existing Bianca app against the resumed Supabase project. 
 - Use synthetic budget inputs and disposable test codes only.
 
 The access-code schema is tracked in `supabase/migrations`. This document intentionally contains no API keys or customer data.
+
+## Paid access decision before sales
+
+- The five-reply code created for founder testing is a temporary cost-capped test code, not a paid plan.
+- No `pro` codes currently exist in the connected Supabase project. Each code's monthly allowance is stored in `messages_limit`; the app does not define a paid-tier default or purchase-to-code issuance flow.
+- Founder requirement: a paid plan must allow materially more than five AI replies per month. Provisional planning target: 100 replies per month, pending founder review and measured usage costs. Do not advertise or issue a paid allowance until the entitlement and checkout flow are verified.
+- The initial budget plan consumes one reply.
