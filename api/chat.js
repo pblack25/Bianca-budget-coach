@@ -28,7 +28,7 @@ module.exports = async (req, res) => {
     const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
     const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
     const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY || '';
-    const UPGRADE_URL = process.env.UPGRADE_URL || 'https://your-gumroad-link.com';
+    const UPGRADE_URL = process.env.UPGRADE_URL || '';
     const cleanCode = code.trim().toUpperCase();
 
     if (!SUPABASE_URL || !SUPABASE_KEY || (!ANTHROPIC_KEY && !isValidation)) return res.status(503).json({ error: 'Bianca is temporarily unavailable. Please try again later.' });
