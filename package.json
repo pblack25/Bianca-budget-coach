@@ -4,5 +4,8 @@
   "description": "Bianca AI Budget Coach -- Single & Overstimulated",
   "engines": {
     "node": "24.x"
+  },
+  "scripts": {
+    "test": "node --test"
   }
 }
