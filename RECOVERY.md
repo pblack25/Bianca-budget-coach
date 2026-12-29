@@ -21,3 +21,7 @@ The access-code schema is tracked in `supabase/migrations`. This document intent
 ## Financial guidance acceptance check
 
 Bianca should give practical, conditional guidance on high-yield savings accounts, possible tax benefits, confirmed surplus, and debt payoff rather than stop at budget arithmetic. The server prompt now asks for this while withholding unverified current rates, tax-year rules, and eligibility conclusions. Before marketing "current" rates or tax deductions, add a dated, maintained source workflow and review actual outputs against synthetic cases. Founder financial-content review remains required.
+
+## Deployment configuration check
+
+Vercel metadata currently shows `SUPABASE_SERVICE_KEY` scoped only to the recovery preview branch, while the live `main` API requires that exact name. A production-scoped `SUPABASE_SERVICE_ROLE_KEY` exists; the recovery branch API accepts either name, verified with a synthetic request. This is a likely explanation for live code-check failures, but production runtime was not exercised. The production `SUPABASE_URL` value is masked and its project target remains unverified; an unrelated public Supabase URL setting points elsewhere but is not used by `main`'s API. Do not merge or promote until the intended production target and production credentials are checked without exposing values.
