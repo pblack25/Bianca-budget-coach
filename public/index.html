@@ -134,9 +134,9 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
     <div class="feature-pills">
       <span class="pill">💰 Budget Analysis</span>
       <span class="pill">💳 Debt Strategy</span>
-      <span class="pill">📋 Tax Tips</span>
+      <span class="pill">📋 Tax Questions</span>
       <span class="pill">📈 Investing Basics</span>
-      <span class="pill">🗺️ State-Specific Advice</span>
+      <span class="pill">🏦 Savings Options</span>
       <span class="pill">👩 Built for Every Woman</span>
     </div>
     <button class="btn-main" onclick="goToIntake()">Build My Budget Plan</button>
@@ -158,8 +158,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
     <p style="font-size:0.9rem;color:var(--mocha);line-height:1.7;margin-bottom:22px">Enter the access code you received to get started.</p>
     <input class="apikey-input" type="text" id="code-input" placeholder="BIANCA-XXXX-XXXX" oninput="checkCode()" style="text-transform:uppercase;letter-spacing:0.08em"/>
     <p class="apikey-note">
-      Don't have a code? Get access at <a href="https://payhip.com/b/r0m4Y" target="_blank">Single &amp; Overstimulated →</a><br/>
-      Already purchased? Check your email for your code or contact <a href="mailto:support@singleandoverstimulated.com">support</a>.
+      Have an invitation? Enter the code you received. For access questions, contact the person who invited you.
     </p>
     <button class="btn-main" id="code-btn" onclick="saveCode()" disabled>Let's Go →</button>
     <p id="code-error" role="alert" style="color:#9B3028;margin-top:12px"></p>
@@ -330,7 +329,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
 
   <div class="quick-prompts" id="quick-prompts" style="display:none">
     <div class="quick-inner">
-      <button class="qp-btn" onclick="quickAsk(this)">What tax deductions can I claim?</button>
+      <button class="qp-btn" onclick="quickAsk(this)">Which tax benefits might apply to me?</button>
       <button class="qp-btn" onclick="quickAsk(this)">What assistance programs exist in my state?</button>
       <button class="qp-btn" onclick="quickAsk(this)">Best high-yield savings accounts right now?</button>
       <button class="qp-btn" onclick="quickAsk(this)">How do I start a Roth IRA?</button>
