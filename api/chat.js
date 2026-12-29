@@ -39,7 +39,7 @@ module.exports = async (req, res) => {
 
     if (!SUPABASE_URL || !SUPABASE_KEY || (!ANTHROPIC_KEY && !isValidation)) return res.status(503).json({ error: 'Bianca is temporarily unavailable. Please try again later.' });
     // Fail closed before sending an access code or financial details to an unexpected project.
-    if (SUPABASE_URL !== EXPECTED_SUPABASE_ORIGIN) return res.status(503).json({ error: 'Bianca is temporarily unavailable. Please try again later.' });
+    if (!SUPABASE_URL.startsWith('https://') || SUPABASE_URL !== EXPECTED_SUPABASE_ORIGIN) return res.status(503).json({ error: 'Bianca is temporarily unavailable. Please try again later.' });
 
     // Validation does not reserve a message; chat validation happens in the quota RPC.
     if (isValidation) {
