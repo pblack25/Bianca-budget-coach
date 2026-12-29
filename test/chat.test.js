@@ -1,0 +1,137 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(path.join(__dirname, '..', 'api', 'chat.js'), 'utf8');
+const projectUrl = 'https://fxkhjyoanecohhbvyarf.supabase.co';
+const code = 'SYNTHETICCODE123';
+const messages = [{ role: 'user', content: 'Synthetic budget figures only' }];
+
+async function invoke({ body = { code, messages }, method = 'POST', env = {}, reply } = {}) {
+  const calls = [];
+  const headers = {};
+  let statusCode;
+  let result;
+  const mockFetch = async (url, options = {}) => {
+    const call = { url: String(url), options };
+    calls.push(call);
+    return reply(call);
+  };
+  const sandbox = {
+    module: { exports: {} },
+    process: { env: {
+      SUPABASE_URL: projectUrl,
+      SUPABASE_SERVICE_KEY: 'sb_secret_synthetic',
+      ANTHROPIC_API_KEY: 'synthetic',
+      ...env
+    } },
+    fetch: mockFetch
+  };
+  vm.runInNewContext(source, sandbox, { filename: 'api/chat.js' });
+  const res = {
+    setHeader(name, value) { headers[name] = value; },
+    status(value) { statusCode = value; return this; },
+    json(value) { result = value; return this; },
+    end() { return this; }
+  };
+  await sandbox.module.exports({ method, body }, res);
+  return { statusCode, result, headers, calls };
+}
+
+const json = (value, ok = true) => ({ ok, json: async () => value });
+
+test('rejects malformed content before any downstream request', async () => {
+  const out = await invoke({
+    body: { code, messages: [{ role: 'user', content: { invalid: true } }] },
+    reply: () => { throw new Error('unexpected request'); }
+  });
+  assert.equal(out.statusCode, 400);
+  assert.equal(out.calls.length, 0);
+  assert.equal(out.headers['Cache-Control'], 'no-store, max-age=0');
+});
+
+test('blocks a wrong Supabase target before any downstream request', async () => {
+  const out = await invoke({
+    env: { SUPABASE_URL: 'https://wrong-project.supabase.co' },
+    reply: () => { throw new Error('unexpected request'); }
+  });
+  assert.equal(out.statusCode, 503);
+  assert.equal(out.calls.length, 0);
+});
+
+test('validates by POST RPC without putting the code in a URL when enabled', async () => {
+  const out = await invoke({
+    body: { action: 'validate', code },
+    env: { BIANCA_VALIDATION_RPC: '1' },
+    reply: call => {
+      assert.equal(call.options.method, 'POST');
+      assert.ok(call.url.endsWith('/rpc/validate_bianca_code'));
+      assert.ok(!call.url.includes(code));
+      assert.equal(JSON.parse(call.options.body).p_code, code);
+      return json({ status: 'ok', tier: 'basic' });
+    }
+  });
+  assert.equal(out.statusCode, 200);
+  assert.equal(out.result.valid, true);
+  assert.equal(out.result.tier, 'basic');
+  assert.equal(out.calls.length, 1);
+});
+
+test('rejects invalid code through POST validation', async () => {
+  const out = await invoke({
+    body: { action: 'validate', code },
+    env: { BIANCA_VALIDATION_RPC: '1' },
+    reply: () => json({ status: 'invalid' })
+  });
+  assert.equal(out.statusCode, 401);
+  assert.equal(out.calls.length, 1);
+});
+
+test('returns a plan after one quota reservation', async () => {
+  const out = await invoke({
+    reply: call => {
+      if (call.url.endsWith('/rpc/reserve_bianca_message')) return json({
+        status: 'ok', used: 1, limit: 5, tier: 'basic', reset_date: '2027-01-01'
+      });
+      if (call.url.includes('api.anthropic.com')) {
+        const request = JSON.parse(call.options.body);
+        assert.equal(request.messages[0].content, messages[0].content);
+        return json({ content: [{ type: 'text', text: 'Synthetic plan' }] });
+      }
+      throw new Error('unexpected request');
+    }
+  });
+  assert.equal(out.statusCode, 200);
+  assert.equal(out.result.text, 'Synthetic plan');
+  assert.equal(out.calls.length, 2);
+});
+
+test('quota limit prevents an AI call', async () => {
+  const out = await invoke({
+    reply: call => {
+      assert.ok(call.url.endsWith('/rpc/reserve_bianca_message'));
+      return json({ status: 'limit', used: 5, limit: 5, reset_date: '2027-01-01' });
+    }
+  });
+  assert.equal(out.statusCode, 429);
+  assert.equal(out.result.error, 'limit_reached');
+  assert.equal(out.calls.length, 1);
+});
+
+test('provider failure releases the reserved reply', async () => {
+  const out = await invoke({
+    reply: call => {
+      if (call.url.endsWith('/rpc/reserve_bianca_message')) return json({
+        status: 'ok', used: 1, limit: 5, tier: 'basic', reset_date: '2027-01-01'
+      });
+      if (call.url.includes('api.anthropic.com')) return json({ error: { type: 'synthetic' } }, false);
+      if (call.url.endsWith('/rpc/release_bianca_message')) return json(true);
+      throw new Error('unexpected request');
+    }
+  });
+  assert.equal(out.statusCode, 503);
+  assert.equal(out.calls.length, 3);
+  assert.ok(out.calls[2].url.endsWith('/rpc/release_bianca_message'));
+});
