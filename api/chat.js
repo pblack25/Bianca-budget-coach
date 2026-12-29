@@ -31,12 +31,15 @@ module.exports = async (req, res) => {
     }
 
     const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
+    const EXPECTED_SUPABASE_ORIGIN = process.env.BIANCA_EXPECTED_SUPABASE_ORIGIN || 'https://fxkhjyoanecohhbvyarf.supabase.co';
     const SUPABASE_KEY = process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
     const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY || '';
     const UPGRADE_URL = process.env.UPGRADE_URL || '';
     const cleanCode = code.trim().toUpperCase();
 
     if (!SUPABASE_URL || !SUPABASE_KEY || (!ANTHROPIC_KEY && !isValidation)) return res.status(503).json({ error: 'Bianca is temporarily unavailable. Please try again later.' });
+    // Fail closed before sending an access code or financial details to an unexpected project.
+    if (SUPABASE_URL !== EXPECTED_SUPABASE_ORIGIN) return res.status(503).json({ error: 'Bianca is temporarily unavailable. Please try again later.' });
 
     // Validation does not reserve a message; chat validation happens in the quota RPC.
     if (isValidation) {
