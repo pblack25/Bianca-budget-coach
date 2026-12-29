@@ -438,6 +438,17 @@ ${lines}
 Please give me my personalized budget plan.`;
 }
 
+function compactHistory(messages){
+  // Keep the intake facts and newest exchanges within the API request limits.
+  const recent=[...messages];
+  const chars=()=>recent.reduce((n,m)=>n+m.content.length,0);
+  while((recent.length>40 || chars()>64000) && recent.length>2){
+    // Drop the oldest prior reply and turn, retaining the intake and latest turn.
+    recent.splice(1,2);
+  }
+  return recent;
+}
+
 async function callBianca(messages){
   const code = window._biancaCode;
   if(!code) throw new Error('No access code found. Please refresh and enter your code.');
@@ -448,7 +459,7 @@ async function callBianca(messages){
     res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: messages, code: code })
+      body: JSON.stringify({ messages: compactHistory(messages), code: code })
     });
   } catch(fetchErr) {
     throw new Error('Network error — check your connection and try again.');
