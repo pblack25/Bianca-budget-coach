@@ -78,3 +78,42 @@ for (const mode of ['plan', 'follow-up', 'limit', 'network']) {
       'Synthetic new intake|New answer');
   });
 }
+
+function intake(values) {
+  const fields = {};
+  const field = id => fields[id] ??= { value: '', style: {} };
+  for(const [id, value] of Object.entries(values)) field(id).value = value;
+  field('state').value = 'VA';
+  const client = { document: { getElementById: field, querySelectorAll: () => [{ textContent: 'Synthetic' }] } };
+  vm.runInNewContext(script, client);
+  client.updateBar();
+  return { field, client };
+}
+
+test('balanced cents stay balanced and explicit zero remains distinct from missing', () => {
+  const { field, client } = intake({ income: '0.30', rent: '.10', gas: '0.20', car: '0' });
+  assert.equal(field('budget-bar').className, 'budget-bar ok');
+  assert.equal(field('total-amt').textContent, '$0.30');
+  const summary = client.buildIntakeMessage();
+  assert.ok(summary.includes('Car payment: $0.00'));
+  assert.ok(summary.includes('NOT confirmed surplus): $0.00'));
+  assert.ok(summary.includes('unknown, not zero): Utilities'));
+});
+
+test('one cent short is consistent across display and intake', () => {
+  const { field, client } = intake({ income: '1234', rent: '1234.01' });
+  assert.equal(field('budget-status').textContent, '$0.01 over budget');
+  assert.ok(client.buildIntakeMessage().includes('NOT confirmed surplus): -$0.01'));
+});
+
+test('invalid entries cannot silently become blank expenses or rounded costs', () => {
+  const { field, client } = intake({ income: '500', rent: '1.005' });
+  assert.equal(field('submit-btn').disabled, true);
+  field('rent').value = '';
+  field('rent').validity = { badInput: true };
+  client.updateBar();
+  assert.equal(field('submit-btn').disabled, true);
+  field('rent').validity.badInput = false;
+  client.updateBar();
+  assert.equal(field('submit-btn').disabled, false);
+});
