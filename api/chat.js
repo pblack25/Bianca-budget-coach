@@ -102,9 +102,12 @@ module.exports = async (req, res) => {
     });
     if (!reserveRes.ok) return res.status(503).json({ error: 'Could not check usage right now. Please try again later.' });
     reservation = await reserveRes.json();
+    const validResetDate = typeof reservation?.reset_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(reservation.reset_date);
+    const validCount = Number.isInteger(reservation?.used) && Number.isInteger(reservation?.limit) && reservation.limit > 0;
     if (reservation.status === 'invalid') return res.status(401).json({ error: 'Access code not recognized.' });
     if (reservation.status === 'inactive') return res.status(403).json({ error: 'Code deactivated.' });
     if (reservation.status === 'limit') {
+      if (!validResetDate || !validCount || reservation.used < reservation.limit) return res.status(503).json({ error: 'Could not check usage right now. Please try again later.' });
       const resetFormatted = new Date(reservation.reset_date + 'T12:00:00Z')
         .toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
       return res.status(429).json({
@@ -118,6 +121,7 @@ module.exports = async (req, res) => {
     if (reservation.status !== 'ok') throw new Error('Invalid quota response');
     const reservedUsage = reservation;
     releaseReservation = async () => {
+      if (!validResetDate) return;
       try {
         await fetch(`${SUPABASE_URL}/rest/v1/rpc/release_bianca_message`, {
           method: 'POST', headers: authHeaders,
@@ -125,6 +129,8 @@ module.exports = async (req, res) => {
         });
       } catch (_) { /* A failed refund must not expose internal details to the client. */ }
     };
+
+    if (!validResetDate || !validCount || reservation.used < 1 || reservation.used > reservation.limit || typeof reservation.tier !== 'string') throw new Error('Invalid quota response');
 
     // Call Anthropic
     const anthropicRes = await fetch('https://api.anthropic.com/v1/messages', {
