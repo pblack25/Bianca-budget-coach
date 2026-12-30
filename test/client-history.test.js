@@ -35,3 +35,46 @@ test('large prior replies are trimmed before the request', () => {
   assert.equal(request.at(-1).content, 'Synthetic question 29');
   assert.ok(request.reduce((n, m) => n + m.content.length, 0) <= 64000);
 });
+
+for (const mode of ['plan', 'follow-up', 'limit', 'network']) {
+  test('New Budget isolates a pending ' + mode, async () => {
+    const elements = {};
+    const field = id => elements[id] ??= { value: '', style: {}, remove() {} };
+    const pending = [];
+    const events = [];
+    const client = {
+      document: { getElementById: field },
+      window: { _biancaCode: 'SYNTHETICCODE123' },
+      fetch: () => new Promise((resolve, reject) => pending.push({ resolve, reject }))
+    };
+    vm.runInNewContext(script, client);
+    Object.assign(client, {
+      updateBar() {}, showScreen() {}, showTyping() {},
+      buildIntakeMessage: () => 'Synthetic new intake',
+      addMessage: (...args) => events.push(args),
+      removeTyping: () => events.push('removed'),
+      showError: () => events.push('error')
+    });
+    field('chat-input').value = 'Synthetic old question';
+    const old = mode === 'plan' ? client.startChat() : client.sendMsg();
+    client.restartSession();
+    events.length = 0;
+    const current = client.startChat();
+    const respond = (index, data, status = 200) =>
+      pending[index].resolve({ status, text: async () => JSON.stringify(data) });
+    if (mode === 'network') pending[0].reject(new Error('offline'));
+    else if (mode === 'limit') respond(0, { error: 'limit_reached', messages_used: 5, messages_limit: 5 }, 429);
+    else respond(0, { text: 'Old answer', usage: { used: 1, limit: 5 } });
+    await old;
+    assert.equal(events.length, 0);
+    assert.equal(field('usage-display').textContent, '');
+    assert.equal(field('chat-input').disabled, true);
+    assert.equal(field('chat-input').value, '');
+    respond(1, { text: 'New answer' });
+    await current;
+    assert.equal(events[0][1], 'New answer');
+    assert.equal(field('chat-input').disabled, false);
+    assert.equal(vm.runInContext('apiHistory.map(m => m.content).join("|")', client),
+      'Synthetic new intake|New answer');
+  });
+}
