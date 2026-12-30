@@ -144,19 +144,26 @@ module.exports = async (req, res) => {
         model: 'claude-sonnet-4-6',
         max_tokens: 2400,
         system: BIANCA_SYSTEM,
-        messages
+        messages: messages.map(({ role, content }) => ({ role, content }))
       })
     });
     const anthropicData = await anthropicRes.json();
 
     if (!anthropicRes.ok || anthropicData.error) throw new Error('AI provider unavailable');
-    if (anthropicData.stop_reason === 'max_tokens') throw new Error('AI response incomplete');
-    const textBlock = anthropicData.content && anthropicData.content.find(b => b.type === 'text');
-    if (!textBlock || !textBlock.text) throw new Error('Empty AI response');
+    // This request uses neither tools nor custom stop sequences.
+    if (anthropicData.stop_reason !== 'end_turn' || !Array.isArray(anthropicData.content)) {
+      throw new Error('AI response incomplete');
+    }
+    const blocks = anthropicData.content.filter(block => block?.type === 'text');
+    if (!blocks.length || blocks.some(block => typeof block.text !== 'string')) {
+      throw new Error('Invalid AI response');
+    }
+    const answer = blocks.map(block => block.text).join('\n\n').trim();
+    if (!answer) throw new Error('Empty AI response');
 
     reservation = null;
     return res.status(200).json({
-      text: textBlock.text,
+      text: answer,
       usage: {
         used: reservedUsage.used,
         limit: reservedUsage.limit,
