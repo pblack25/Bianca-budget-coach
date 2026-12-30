@@ -714,6 +714,7 @@ async function saveCode(){
     const data=await response.json();
     if(!response.ok || !data.valid) throw new Error(data.error || 'Could not verify your code. Please try again.');
     window._biancaCode=val;
+    document.getElementById('code-input').value='';
     showScreen('intake');
   } catch(e) { errorEl.textContent=e.message || 'Could not verify your code. Please try again.'; }
   finally { checkCode(); }
