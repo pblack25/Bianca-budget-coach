@@ -269,7 +269,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
         <div><label class="field-label">💊 Medical / Rx</label><input type="number" min="0" step="0.01" id="medical" placeholder="$0" oninput="updateBar()"/></div>
       </div>
       <div id="budget-bar" class="budget-bar" style="display:none">
-        <span class="bleft">Total expenses: <strong id="total-amt">$0</strong></span>
+        <span class="bleft">Entered expenses: <strong id="total-amt">$0</strong></span>
         <span class="bright" id="budget-status"></span>
       </div>
     </div>
@@ -372,34 +372,50 @@ function showScreen(id) {
   window.scrollTo(0,0);
 }
 
-function validMoneyInputs(){
-  return ['income', ...EXPENSE_IDS].every(id => {
-    const value=document.getElementById(id)?.value ?? '';
-    if(value==='') return true;
-    const amount=Number(value);
-    return Number.isFinite(amount) && amount>=0 && Number.isSafeInteger(Math.round(amount*100));
-  });
+function readBudget(){
+  const amounts = {};
+  let total = 0n;
+  for(const id of ['income', ...EXPENSE_IDS]){
+    const field = document.getElementById(id);
+    if(!field || field.validity?.badInput) return null;
+    const value = field.value;
+    if(value === '') continue;
+    if(!/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)) return null;
+    const [whole, fraction = ''] = value.split('.');
+    const cents = BigInt(whole || '0') * 100n + BigInt(fraction.padEnd(2, '0'));
+    if(cents > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+    amounts[id] = cents;
+    if(id !== 'income') total += cents;
+  }
+  const income = amounts.income ?? 0n;
+  return { amounts, income, total, left: income - total };
+}
+
+function dollars(cents){
+  const value = cents < 0n ? -cents : cents;
+  return (cents < 0n ? '-$' : '$') + (value / 100n).toLocaleString('en-US') +
+    '.' + String(value % 100n).padStart(2, '0');
 }
 
 function updateBar() {
-  const validAmounts=validMoneyInputs();
-  document.getElementById('amount-error').textContent=validAmounts ? '' : 'Enter non-negative amounts in the money fields.';
-  const income = parseFloat(document.getElementById('income').value)||0;
-  const total = EXPENSE_IDS.reduce((s,k)=>s+(parseFloat(document.getElementById(k)?.value)||0),0);
+  const budget = readBudget();
+  document.getElementById('amount-error').textContent = budget ? '' :
+    'Enter non-negative dollar amounts with up to two decimal places.';
   const bar = document.getElementById('budget-bar');
   const totalEl = document.getElementById('total-amt');
   const statusEl = document.getElementById('budget-status');
-  if(income>0 && validAmounts){
+  if(budget?.income > 0n){
+    const { total, left } = budget;
     bar.style.display='flex';
-    totalEl.textContent='$'+total.toLocaleString();
-    const left=income-total;
-    if(left>=0){bar.className='budget-bar ok';statusEl.textContent='$'+left.toLocaleString()+' unaccounted for';}
-    else{bar.className='budget-bar over';statusEl.textContent='$'+Math.abs(left).toLocaleString()+' over budget';}
+    totalEl.textContent=dollars(total);
+    bar.className=left < 0n ? 'budget-bar over' : 'budget-bar ok';
+    statusEl.textContent=left < 0n ? dollars(-left)+' over budget' :
+      left === 0n ? '$0.00 difference' : dollars(left)+' unaccounted for';
   } else { bar.style.display='none'; }
   const challenges=document.querySelectorAll('.card:not(#money-mindset-card) .challenge-btn.selected');
   const state=document.getElementById('state')?.value||'';
   const mindset=document.querySelectorAll('#money-mindset .challenge-btn.selected');
-  document.getElementById('submit-btn').disabled=!validAmounts||!income||challenges.length===0||!state||mindset.length===0;
+  document.getElementById('submit-btn').disabled=!budget?.income||challenges.length===0||!state||mindset.length===0;
 }
 
 function toggleChallenge(btn){
@@ -416,25 +432,24 @@ function toggleMindset(btn){
 }
 
 function buildIntakeMessage(){
-  const income=parseFloat(document.getElementById('income').value)||0;
+  const { amounts, income, total, left } = readBudget();
   const kids=document.getElementById('kids').value;
   const state=document.getElementById('state').value||'Not specified';
   const city=document.getElementById('city').value||'Not specified';
   const labels={rent:'Rent/Mortgage',car:'Car payment',gas:'Gas/Transport',utilities:'Utilities',groceries:'Groceries',childcare:'Childcare',school:'School/Activities',dining:'Dining out',phone:'Phone',subscriptions:'Subscriptions',healthInsurance:'Health insurance',autoInsurance:'Auto insurance',homeInsurance:"Renters/Home insurance",lifeInsurance:'Life insurance',creditCards:'Credit cards',studentLoans:'Student loans',personalCare:'Personal care',clothing:'Clothing',miscellaneous:'Miscellaneous',medical:'Medical/Rx'};
-  const entered=EXPENSE_IDS.filter(k=>document.getElementById(k)?.value !== '');
-  const lines=entered.map(k=>`- ${labels[k]}: $${parseFloat(document.getElementById(k).value).toLocaleString()}`).join('\n');
+  const entered=EXPENSE_IDS.filter(k=>amounts[k] !== undefined);
+  const lines=entered.map(k=>`- ${labels[k]}: ${dollars(amounts[k])}`).join('\n');
   const missing=EXPENSE_IDS.filter(k=>!entered.includes(k)).map(k=>labels[k]).join(', ');
-  const total=EXPENSE_IDS.reduce((s,k)=>s+(parseFloat(document.getElementById(k)?.value)||0),0);
   const challenges=[...document.querySelectorAll('.card:not(#money-mindset-card) .challenge-btn.selected')].map(b=>b.textContent.trim()).join('; ');
   const mindset=[...document.querySelectorAll('#money-mindset .challenge-btn.selected')].map(b=>b.textContent.trim()).join('') || 'Not specified';
   return `My financial situation:
 - State: ${state}
 - City/Metro: ${city}
-- Monthly take-home: $${income.toLocaleString()}
+- Monthly take-home: ${dollars(income)}
 - Kids: ${kids}
 ${lines}
-- Total of entered expenses only: $${total.toLocaleString()}
-- Unaccounted difference after entered expenses (NOT confirmed surplus): $${(income-total).toLocaleString()}
+- Total of entered expenses only: ${dollars(total)}
+- Unaccounted difference after entered expenses (NOT confirmed surplus): ${dollars(left)}
 - Expense categories not entered (unknown, not zero): ${missing || 'None'}
 - If any expense category is unknown, do not recommend a specific savings transfer or financial commitment
 - My relationship with money: ${mindset}
