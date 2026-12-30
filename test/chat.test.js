@@ -135,3 +135,29 @@ test('provider failure releases the reserved reply', async () => {
   assert.equal(out.calls.length, 3);
   assert.ok(out.calls[2].url.endsWith('/rpc/release_bianca_message'));
 });
+
+test('malformed reserved usage is refunded before any AI call', async () => {
+  const out = await invoke({
+    reply: call => {
+      if (call.url.endsWith('/rpc/reserve_bianca_message')) return json({
+        status: 'ok', used: null, limit: 5, tier: 'basic', reset_date: '2027-01-01'
+      });
+      if (call.url.endsWith('/rpc/release_bianca_message')) return json(true);
+      throw new Error('unexpected AI request');
+    }
+  });
+  assert.equal(out.statusCode, 503);
+  assert.equal(out.calls.length, 2);
+  assert.ok(out.calls[1].url.endsWith('/rpc/release_bianca_message'));
+});
+
+test('malformed limit response does not reach the AI provider', async () => {
+  const out = await invoke({
+    reply: call => {
+      assert.ok(call.url.endsWith('/rpc/reserve_bianca_message'));
+      return json({ status: 'limit', used: 5, limit: 5, reset_date: null });
+    }
+  });
+  assert.equal(out.statusCode, 503);
+  assert.equal(out.calls.length, 1);
+});
