@@ -356,6 +356,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
 const DISCLAIMER = `⚠️ Reminder: I'm an AI coach for educational purposes only. Nothing I share is professional financial, tax, or legal advice. For major decisions, please consult a licensed CPA, financial advisor, or attorney.`;
 
 let apiHistory = [];
+let budgetVersion = 0;
 let msgCount = 0;
 
 const EXPENSE_IDS = ['rent','car','gas','utilities','groceries','childcare','school','dining','phone','subscriptions','healthInsurance','autoInsurance','homeInsurance','lifeInsurance','creditCards','studentLoans','personalCare','clothing','miscellaneous','medical'];
@@ -453,7 +454,7 @@ function compactHistory(messages){
   return recent;
 }
 
-async function callBianca(messages){
+async function callBianca(messages, version){
   const code = window._biancaCode;
   if(!code) throw new Error('No access code found. Please refresh and enter your code.');
 
@@ -481,6 +482,7 @@ async function callBianca(messages){
     throw new Error('Unexpected server response. Please try again.');
   }
 
+  if(version !== budgetVersion) return;
   // Handle limit reached
   if(res.status === 429 && data.error === 'limit_reached'){
     updateUsageDisplay(data.messages_used, data.messages_limit, false);
@@ -625,16 +627,20 @@ function showError(msg){
 async function startChat(){
   updateBar();
   if(document.getElementById('submit-btn').disabled) return;
+  const version = ++budgetVersion;
+  setSendEnabled(false);
   showScreen('chat');
   const intakeMsg=buildIntakeMessage();
   apiHistory=[{role:'user',content:intakeMsg}];
   try{
-    const reply=await callBianca(apiHistory);
+    const reply=await callBianca(apiHistory, version);
+    if(version !== budgetVersion) return;
     apiHistory.push({role:'assistant',content:reply});
     addMessage('ai',reply);
     addMessage('ai',DISCLAIMER,'disclaimer');
     setSendEnabled(true);
   } catch(e){
+    if(version !== budgetVersion) return;
     document.getElementById('loading-state')?.remove();
     if(e.message === 'LIMIT_REACHED'){
       addUpgradeMessage(e.resetDate, e.upgradeUrl);
@@ -649,7 +655,8 @@ async function startChat(){
 async function sendMsg(){
   const input=document.getElementById('chat-input');
   const text=input.value.trim();
-  if(!text) return;
+  if(!text || input.disabled) return;
+  const version = budgetVersion;
   input.value='';
   setSendEnabled(false);
   document.getElementById('quick-prompts').style.display='none';
@@ -657,11 +664,13 @@ async function sendMsg(){
   showTyping();
   const newHistory=[...apiHistory,{role:'user',content:text}];
   try{
-    const reply=await callBianca(newHistory);
+    const reply=await callBianca(newHistory, version);
+    if(version !== budgetVersion) return;
     apiHistory=[...newHistory,{role:'assistant',content:reply}];
     removeTyping();
     addMessage('ai',reply);
   } catch(e){
+    if(version !== budgetVersion) return;
     removeTyping();
     if(e.message === 'LIMIT_REACHED'){
       addUpgradeMessage(e.resetDate, e.upgradeUrl);
@@ -680,6 +689,8 @@ function quickAsk(btn){
 }
 
 function restart(){
+  budgetVersion++;
+  document.getElementById('chat-input').value='';
   apiHistory=[];msgCount=0;document.getElementById('messages-inner').innerHTML='<div class="loading-state" id="loading-state"><div class="loading-emoji">💸</div><p>Bianca is reviewing your numbers...</p></div>';
   document.getElementById('quick-prompts').style.display='none';
   document.getElementById('error-area').innerHTML='';
@@ -692,6 +703,8 @@ function goToIntake(){
 }
 
 function restartSession(){
+  budgetVersion++;
+  document.getElementById('chat-input').value='';
   // Keep the code but reset the chat
   apiHistory=[];msgCount=0;
   document.getElementById('messages-inner').innerHTML='<div class="loading-state" id="loading-state"><div class="loading-emoji">💸</div><p>Bianca is reviewing your numbers...</p></div>';
