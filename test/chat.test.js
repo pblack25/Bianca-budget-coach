@@ -98,7 +98,7 @@ test('returns a plan after one quota reservation', async () => {
       if (call.url.includes('api.anthropic.com')) {
         const request = JSON.parse(call.options.body);
         assert.equal(request.messages[0].content, messages[0].content);
-        return json({ content: [{ type: 'text', text: 'Synthetic plan' }] });
+        return json({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Synthetic plan' }] });
       }
       throw new Error('unexpected request');
     }
@@ -160,4 +160,40 @@ test('malformed limit response does not reach the AI provider', async () => {
   });
   assert.equal(out.statusCode, 503);
   assert.equal(out.calls.length, 1);
+});
+
+for (const [reason, value] of [['max_tokens', 'Partial'], ['refusal', 'Partial'],
+  ['pause_turn', 'Partial'], [null, 'Partial'], ['end_turn', '   '], ['end_turn', {}]]) {
+  test('unusable reply requests one refund: ' + reason + ' / ' + typeof value +
+    (typeof value === 'string' && !value.trim() ? ' blank' : ''), async () => {
+    const out = await invoke({ reply: call => {
+      if (call.url.endsWith('/reserve_bianca_message')) return json({
+        status: 'ok', used: 2, limit: 5, tier: 'basic', reset_date: '2027-01-01'
+      });
+      if (call.url.includes('api.anthropic.com')) return json({
+        stop_reason: reason, content: [{ type: 'text', text: value }]
+      });
+      return json(true);
+    } });
+    assert.equal(out.statusCode, 503);
+    assert.equal(out.result.text, undefined);
+    assert.equal(out.calls.length, 3);
+    assert.ok(out.calls[2].url.endsWith('/release_bianca_message'));
+    assert.deepEqual(JSON.parse(out.calls[2].options.body), { p_code: code, p_reset_date: '2027-01-01' });
+  });
+}
+
+test('keeps all completed text and excludes extra client fields from Claude', async () => {
+  const out = await invoke({
+    body: { code, messages: [{ ...messages[0], privateNote: 'synthetic-only' }] },
+    reply: call => call.url.includes('api.anthropic.com')
+      ? json({ stop_reason: 'end_turn', content: [
+        { type: 'text', text: 'Plan' }, { type: 'text', text: 'Assumptions' }
+      ] })
+      : json({ status: 'ok', used: 1, limit: 5, tier: 'basic', reset_date: '2027-01-01' })
+  });
+  assert.equal(out.statusCode, 200);
+  assert.equal(out.result.text, 'Plan\n\nAssumptions');
+  assert.deepEqual(JSON.parse(out.calls[1].options.body).messages, messages);
+  assert.ok(!out.calls[1].options.body.includes(code));
 });
