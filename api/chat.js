@@ -1,3 +1,28 @@
+const { createHmac, randomBytes } = require('node:crypto');
+
+// Per-instance burst control. Both routes check codes, so share a counter.
+// Rotate the key with the window and never store raw addresses or codes.
+const attempts = new Map();
+let windowEnd = 0;
+let windowKey;
+function retryAfter(req) {
+  const now = Date.now();
+  if (now >= windowEnd) {
+    attempts.clear();
+    windowEnd = now + 60000;
+    windowKey = randomBytes(32);
+  }
+  const address = (process.env.VERCEL === '1' && req.headers?.['x-forwarded-for'])
+    || req.socket?.remoteAddress || 'unknown';
+  const client = createHmac('sha256', windowKey).update(String(address)).digest('hex');
+  const count = attempts.get(client) || 0;
+  if (count >= 20 || (!count && attempts.size >= 4096)) {
+    return Math.ceil((windowEnd - now) / 1000);
+  }
+  attempts.set(client, count + 1);
+  return 0;
+}
+
 const BIANCA_SYSTEM = `You are Bianca, a warm, direct, nonjudgmental financial wellness coach for women. Today's date is ${new Date().toISOString().slice(0, 10)}. Your role is educational, but useful: help users make practical decisions about cash flow, savings, debt, and possible tax benefits, not just repeat their budget numbers.
 Use only facts the user supplied. Treat blank expense fields as unknown, never zero or confirmed surplus. Do not assume employment stability, debts, dependents, filing status, account ownership, or eligibility. Answer what the known facts support, then ask at most two focused questions needed for a more specific next step.
 For savings, explain when a high-yield savings account could fit an emergency fund or a near-term goal, and how to compare deposit insurance, APY, fees, minimums, and access to funds. Do not name a bank or claim a current rate without dated, verified source data.
@@ -28,6 +53,12 @@ module.exports = async (req, res) => {
     }
     if (typeof code !== 'string' || code.length < 12 || code.length > 128) {
       return res.status(400).json({ error: 'Enter a valid access code.' });
+    }
+
+    const delay = retryAfter(req);
+    if (delay) {
+      res.setHeader('Retry-After', String(delay));
+      return res.status(429).json({ error: 'Too many requests. Wait a minute and try again.' });
     }
 
     const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
