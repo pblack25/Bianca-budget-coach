@@ -117,3 +117,28 @@ test('invalid entries cannot silently become blank expenses or rounded costs', (
   client.updateBar();
   assert.equal(field('submit-btn').disabled, false);
 });
+
+test('later budget corrections survive both history limits without altering the chat', () => {
+  const history = [{ role: 'user', content: 'Synthetic income 3000' }];
+  for(let i=0;i<45;i++) {
+    history.push({role:'assistant', content:'x'.repeat(4000)},
+      {role:'user',content:i===0 ? 'Correction: income is 2400' : 'Question '+i});
+  }
+  const original = JSON.stringify(history);
+  const request = context.compactHistory(history);
+  assert.equal(request.filter(m=>m.role==='user').map(m=>m.content).join('\n\n'),
+    history.filter(m=>m.role==='user').map(m=>m.content).join('\n\n'));
+  assert.equal(request.at(-2).content,history.at(-2).content);
+  assert.ok(request.length<=40 && request.every(m=>m.content.length<=16000));
+  assert.ok(request.reduce((n,m)=>n+m.content.length,0)<=64000);
+  assert.equal(JSON.stringify(history),original);
+});
+
+test('too much user context stops before a network request', async () => {
+  let calls=0;
+  const client={window:{_biancaCode:'SYNTHETICCODE123'}, fetch(){ calls++; }};
+  vm.runInNewContext(script,client);
+  const history=Array.from({length:5},()=>({role:'user',content:'x'.repeat(15000)}));
+  await assert.rejects(client.callBianca(history,0),/New Budget/);
+  assert.equal(calls,0);
+});
