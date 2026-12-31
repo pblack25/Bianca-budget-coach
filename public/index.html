@@ -459,27 +459,46 @@ Please give me my personalized budget plan.`;
 }
 
 function compactHistory(messages){
-  // Keep the intake facts and newest exchanges within the API request limits.
-  const recent=[...messages];
-  const chars=()=>recent.reduce((n,m)=>n+m.content.length,0);
-  while((recent.length>40 || chars()>64000) && recent.length>2){
-    // Drop the oldest prior reply and turn, retaining the intake and latest turn.
-    recent.splice(1,2);
+  const size = m => m.content.length;
+  const total = messages.reduce((n,m)=>n+size(m),0);
+  if(messages.length<=40 && total<=64000) return messages.slice();
+
+  // Preserve corrections in the user's own words. Only older AI replies may be omitted.
+  const questions = messages.filter(m=>m.role==='user');
+  let remaining = 64000 - questions.reduce((n,m)=>n+size(m),0);
+  const full = () => new Error('This chat is full. Choose New Budget and update your figures to continue.');
+  if(remaining<0 || questions.some(m=>size(m)>16000)) throw full();
+  // Merge older user turns only when they fit. Keep recent dialogue intact.
+  const request = messages.slice();
+  let chars = total;
+  for(let i=1; i<request.length-1 && (request.length>40 || chars>64000);){
+    if(request[i].role!=='assistant'){ i++; continue; }
+    chars-=size(request[i]);
+    request.splice(i,1);
+    const prev=request[i-1], next=request[i];
+    if(i>1 && i<request.length-1 && prev.role==='user' && next.role==='user'
+        && size(prev)+size(next)+2<=16000 && remaining>=2){
+      request.splice(i-1,2,{role:'user',content:prev.content+'\n\n'+next.content});
+      remaining-=2;
+      chars+=2;
+    }
   }
-  return recent;
+  if(request.length>40 || chars>64000) throw full();
+  return request;
 }
 
 async function callBianca(messages, version){
   const code = window._biancaCode;
   if(!code) throw new Error('No access code found. Please refresh and enter your code.');
 
+  const history = compactHistory(messages);
   let res, rawText, data;
 
   try {
     res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: compactHistory(messages), code: code })
+      body: JSON.stringify({ messages: history, code: code })
     });
   } catch(fetchErr) {
     throw new Error('Network error — check your connection and try again.');
