@@ -48,6 +48,10 @@ begin
   if public.reserve_bianca_message(k)->>'status' is distinct from 'limit' then
     raise exception 'Limit not enforced';
   end if;
+  if public.validate_bianca_code(k) is distinct from
+     jsonb_build_object('status','limit','reset_date',current_date+7) then
+    raise exception 'Exhausted code permitted during intake';
+  end if;
   if public.release_bianca_message(k,current_date+7) is distinct from true then
     raise exception 'Refund failed';
   end if;
