@@ -690,6 +690,11 @@ async function sendMsg(){
   const input=document.getElementById('chat-input');
   const text=input.value.trim();
   if(!text || input.disabled) return;
+  const sessionCode = window._biancaCode?.trim().toUpperCase();
+  if(sessionCode && text.toUpperCase().includes(sessionCode)){
+    showError('Remove your access code before sending your question.');
+    return;
+  }
   const version = budgetVersion;
   input.value='';
   setSendEnabled(false);
