@@ -20,6 +20,7 @@ async function invoke({ body = { code, messages }, method = 'POST', env = {}, re
     return reply(call);
   };
   const sandbox = {
+    require,
     module: { exports: {} },
     process: { env: {
       SUPABASE_URL: projectUrl,
@@ -196,4 +197,43 @@ test('keeps all completed text and excludes extra client fields from Claude', as
   assert.equal(out.result.text, 'Plan\n\nAssumptions');
   assert.deepEqual(JSON.parse(out.calls[1].options.body).messages, messages);
   assert.ok(!out.calls[1].options.body.includes(code));
+});
+
+test('a burst across validation and chat stops before quota, then recovers', async () => {
+  let now = 1000;
+  let requests = 0;
+  const client = {
+    require, module: {}, Date: class extends Date { static now() { return now; } },
+    process: { env: {
+      VERCEL: '1', SUPABASE_URL: projectUrl, SUPABASE_SERVICE_KEY: 'synthetic',
+      ANTHROPIC_API_KEY: 'synthetic', BIANCA_VALIDATION_RPC: '1'
+    } },
+    fetch: async () => { requests++; return json({ status: 'invalid' }); }
+  };
+  vm.runInNewContext(source, client);
+  async function send(ip, chat) {
+    const out = {};
+    await client.module.exports({
+      method: 'POST', headers: { 'x-forwarded-for': ip },
+      body: chat ? { code, messages } : { action: 'validate', code }
+    }, {
+      setHeader(name, value) { out[name] = value; },
+      status(status) { out.status = status; return this; },
+      json(data) { out.data = data; }
+    });
+    return out;
+  }
+  const ip = '192.0.2.1';
+  for (let i = 0; i < 20; i++) assert.equal((await send(ip, i % 2)).status, 401);
+  for (const chat of [true, false]) {
+    const blocked = await send(ip, chat);
+    assert.equal(blocked.status, 429);
+    assert.equal(blocked['Retry-After'], '60');
+    assert.notEqual(blocked.data.error, 'limit_reached');
+  }
+  assert.equal(requests, 20);
+  assert.equal((await send('192.0.2.2', true)).status, 401);
+  now += 60000;
+  assert.equal((await send(ip, false)).status, 401);
+  assert.equal(requests, 22);
 });
