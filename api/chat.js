@@ -67,6 +67,11 @@ module.exports = async (req, res) => {
     const ANTHROPIC_KEY = process.env.ANTHROPIC_API_KEY || '';
     const UPGRADE_URL = process.env.UPGRADE_URL || '';
     const cleanCode = code.trim().toUpperCase();
+    if (cleanCode.length < 12) return res.status(400).json({ error: 'Enter a valid access code.' });
+    // Check the whole conversation before reserving a reply or contacting Claude.
+    if (!isValidation && messages.some(m => m.content.toUpperCase().includes(cleanCode))) {
+      return res.status(400).json({ error: 'Remove your access code from your budget or question and try again.' });
+    }
 
     if (!SUPABASE_URL || !SUPABASE_KEY || (!ANTHROPIC_KEY && !isValidation)) return res.status(503).json({ error: 'Bianca is temporarily unavailable. Please try again later.' });
     // Fail closed before sending an access code or financial details to an unexpected project.
