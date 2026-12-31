@@ -74,6 +74,15 @@ module.exports = async (req, res) => {
 
     // Validation does not reserve a message; chat validation happens in the quota RPC.
     if (isValidation) {
+      // Read-only preflight. The atomic reservation still decides at send time.
+      const exhausted = date => {
+        if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+            new Date(date).toISOString().slice(0,10) !== date) throw new Error('Invalid reset');
+        const day = new Date(date).toLocaleDateString('en-US', {
+          month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC'
+        });
+        return res.status(429).json({ error: 'This code has no replies left. Try again on ' + day + ' (UTC).' });
+      };
       // Enable only after validate_bianca_code has been applied and tested.
       if (process.env.BIANCA_VALIDATION_RPC === '1') {
         const validationRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/validate_bianca_code`, {
@@ -89,12 +98,13 @@ module.exports = async (req, res) => {
         const validation = await validationRes.json();
         if (validation?.status === 'invalid') return res.status(401).json({ error: 'Access code not recognized. Check the code and try again.' });
         if (validation?.status === 'inactive') return res.status(403).json({ error: 'Code deactivated.' });
+        if (validation?.status === 'limit') return exhausted(validation.reset_date);
         if (validation?.status !== 'ok' || typeof validation.tier !== 'string') return res.status(503).json({ error: 'Could not check access right now. Please try again later.' });
         return res.status(200).json({ valid: true, tier: validation.tier });
       }
       // Supabase lookup
       const lookupRes = await fetch(
-        `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}&select=active,tier&limit=1`,
+        `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}&select=active,tier,messages_used,messages_limit,reset_date&limit=1`,
         {
           headers: {
             'apikey': SUPABASE_KEY,
@@ -118,6 +128,15 @@ module.exports = async (req, res) => {
         return res.status(403).json({ error: 'Code deactivated.' });
       }
 
+      if (record.active !== true || !['basic','pro'].includes(record.tier) ||
+          !Number.isInteger(record.messages_used) || record.messages_used < 0 ||
+          !Number.isInteger(record.messages_limit) || record.messages_limit < 1 ||
+          typeof record.reset_date !== 'string' ||
+          new Date(record.reset_date).toISOString().slice(0,10) !== record.reset_date) {
+        throw new Error('Invalid access response');
+      }
+      if (record.messages_used >= record.messages_limit &&
+          record.reset_date > new Date().toISOString().slice(0,10)) return exhausted(record.reset_date);
       return res.status(200).json({ valid: true, tier: record.tier });
 
     }
