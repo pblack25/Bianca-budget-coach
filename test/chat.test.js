@@ -237,3 +237,29 @@ test('a burst across validation and chat stops before quota, then recovers', asy
   assert.equal((await send(ip, false)).status, 401);
   assert.equal(requests, 22);
 });
+
+for (const rpc of ['0','1']) {
+  test('exhausted code stops before intake without reserving a reply, RPC=' + rpc, async () => {
+    const reset_date = '2099-01-01';
+    const out = await invoke({
+      body: { action: 'validate', code }, env: { BIANCA_VALIDATION_RPC: rpc },
+      reply: () => json(rpc === '1' ? { status: 'limit', reset_date } :
+        [{ active: true, tier: 'basic', messages_used: 5, messages_limit: 5, reset_date }])
+    });
+    assert.equal(out.statusCode, 429);
+    assert.match(out.result.error, /January 1, 2099/);
+    assert.deepEqual(Object.keys(out.result), ['error']);
+    assert.equal(out.calls.length, 1);
+    assert.doesNotMatch(out.calls[0].url, /reserve_bianca_message/);
+  });
+}
+
+test('preflight allows a stale counter on reset day and active codes below limit', async () => {
+  for (const [messages_used,reset_date] of [[5,new Date().toISOString().slice(0,10)], [4,'2099-01-01']]) {
+    const out = await invoke({ body: {action:'validate',code},
+      reply: () => json([{active:true,tier:'basic',messages_used,messages_limit:5,reset_date}]) });
+    assert.equal(out.statusCode,200);
+    assert.equal(out.result.valid,true);
+    assert.equal(out.calls.length,1);
+  }
+});
