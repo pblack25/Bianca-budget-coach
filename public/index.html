@@ -193,6 +193,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
         <div>
           <label class="field-label">Number of Kids</label>
           <select id="kids">
+            <option value="">Skip or select</option>
             <option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5+</option>
           </select>
         </div>
@@ -222,6 +223,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
       </div>
     </div>
 
+    <p class="field-label">Count each cost once. Skip insurance already deducted from your paycheck. If you list purchases like groceries separately, leave those purchases out of your credit card payment here. Include payments toward older balances.</p>
     <!-- Core expenses -->
     <div class="card">
       <div class="card-head">🏠 Housing &amp; Transportation</div>
@@ -446,7 +448,8 @@ function buildIntakeMessage(){
 - State: ${state}
 - City/Metro: ${city}
 - Monthly take-home: ${dollars(income)}
-- Kids: ${kids}
+- Kids: ${kids || 'Not provided'}
+- Ask before assuming who qualifies as a tax dependent.
 ${lines}
 - Total of entered expenses only: ${dollars(total)}
 - Unaccounted difference after entered expenses (NOT confirmed surplus): ${dollars(left)}
