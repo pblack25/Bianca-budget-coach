@@ -263,3 +263,15 @@ test('preflight allows a stale counter on reset day and active codes below limit
     assert.equal(out.calls.length,1);
   }
 });
+
+test('session code in current or historical text never reaches quota or Claude', async () => {
+  for (const role of ['user','assistant']) {
+    const pasted = { role, content: 'My code is ' + code.toLowerCase() + '.' };
+    const history = role === 'user' ? [pasted] : [...messages,pasted,...messages];
+    const out = await invoke({body:{code, messages:history}});
+    assert.equal(out.calls.length, 0);
+    assert.equal(out.statusCode, 400);
+    assert.match(out.result.error, /Remove your access code/);
+    assert.ok(!JSON.stringify(out.result).toUpperCase().includes(code));
+  }
+});
