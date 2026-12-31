@@ -157,3 +157,11 @@ test('a pasted access code stays editable and out of the transcript', async () =
   assert.match(warning,/Remove your access code/);
   assert.doesNotMatch(warning,/syntheticcode123/i);
 });
+
+test('skipping kids differs from explicitly choosing zero', () => {
+  assert.match(html, /<select id="kids">\s*<option value="">/);
+  for (const [kids,expected] of [['','Not provided'],['0','0'],['5+','5+']]) {
+    const {client} = intake({income:'2000',kids});
+    assert.ok(client.buildIntakeMessage().includes('Kids: '+expected+'\n'));
+  }
+});
