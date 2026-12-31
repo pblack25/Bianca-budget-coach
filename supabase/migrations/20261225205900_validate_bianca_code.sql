@@ -9,7 +9,7 @@ as $$
 declare
   rec record;
 begin
-  select active, tier into rec
+  select active, tier, messages_used, messages_limit, reset_date into rec
     from public.access_codes
     where code = p_code;
   if not found then
@@ -17,6 +17,9 @@ begin
   end if;
   if not rec.active then
     return jsonb_build_object('status', 'inactive');
+  end if;
+  if rec.messages_used >= rec.messages_limit and current_date < rec.reset_date then
+    return jsonb_build_object('status', 'limit', 'reset_date', rec.reset_date);
   end if;
   return jsonb_build_object('status', 'ok', 'tier', rec.tier);
 end
