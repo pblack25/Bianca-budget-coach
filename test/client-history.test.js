@@ -142,3 +142,18 @@ test('too much user context stops before a network request', async () => {
   await assert.rejects(client.callBianca(history,0),/New Budget/);
   assert.equal(calls,0);
 });
+
+test('a pasted access code stays editable and out of the transcript', async () => {
+  const value = 'Check syntheticcode123 please';
+  const input = {value};
+  let warning;
+  const client = {window:{_biancaCode:'SYNTHETICCODE123'}, document:{getElementById:()=>input}};
+  vm.runInNewContext(script,client);
+  client.showError = msg => { warning = msg; };
+  client.addMessage = () => assert.fail('must not display the code');
+  client.fetch = () => assert.fail('must not send the code');
+  await client.sendMsg();
+  assert.equal(input.value,value);
+  assert.match(warning,/Remove your access code/);
+  assert.doesNotMatch(warning,/syntheticcode123/i);
+});
