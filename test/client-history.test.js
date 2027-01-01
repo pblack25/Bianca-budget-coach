@@ -191,3 +191,39 @@ test('clear session requires confirmation and removes local budget, code and his
   assert.equal(vm.runInContext('budgetVersion',client),1);
   assert.equal(screen,'accesscode');
 });
+
+test('failed initial plan waits for one explicit retry and preserves intake', async () => {
+  let retry, calls=0;
+  const fields={};
+  const field=id=>fields[id]??={style:{}, remove(){},appendChild(btn){retry=btn;}};
+  const client={document:{getElementById:field,createElement:()=>({scrollIntoView(){}})}};
+  vm.runInNewContext(script,client);
+  client.updateBar=client.showScreen=client.addMessage=client.showError=()=>{};
+  field('income').value='3100';
+  client.buildIntakeMessage=()=>field('income').value;
+  client.callBianca=async history=>{
+    assert.equal(history[0].content,'3100');
+    if(++calls===1) throw new Error('Offline');
+    return 'Synthetic plan';
+  };
+  await client.startChat();
+  assert.equal(calls,1);
+  assert.equal(field('chat-input').disabled,true);
+  await Promise.all([retry.onclick(),retry.onclick()]);
+  assert.equal(calls,2);
+  assert.equal(field('chat-input').disabled,false);
+  assert.equal(vm.runInContext('apiHistory.length',client),2);
+});
+
+test('failed follow-up is editable without another automatic request',async()=>{
+  let calls=0;
+  const input={value:'Synthetic question',style:{}};
+  const client={window:{},document:{getElementById:()=>input}};
+  vm.runInNewContext(script,client);
+  client.addMessage=client.showError=client.showTyping=client.removeTyping=()=>{};
+  client.callBianca=async()=>{calls++;throw new Error('Offline');};
+  await client.sendMsg();
+  assert.equal(input.value,'Synthetic question');
+  assert.equal(input.disabled,false);
+  assert.equal(calls,1);
+});
