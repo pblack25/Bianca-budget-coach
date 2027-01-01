@@ -9,7 +9,7 @@ const projectUrl = 'https://fxkhjyoanecohhbvyarf.supabase.co';
 const code = 'SYNTHETICCODE123';
 const messages = [{ role: 'user', content: 'Synthetic budget figures only' }];
 
-async function invoke({ body = { code, messages }, method = 'POST', env = {}, reply } = {}) {
+async function invoke({ body = { code, messages }, method = 'POST', env = {}, Date = globalThis.Date, reply } = {}) {
   const calls = [];
   const headers = {};
   let statusCode;
@@ -20,6 +20,7 @@ async function invoke({ body = { code, messages }, method = 'POST', env = {}, re
     return reply(call);
   };
   const sandbox = {
+    Date,
     require,
     module: { exports: {} },
     process: { env: {
@@ -290,5 +291,27 @@ test('production and unknown environments never fall back to URL validation', as
       assert.equal(out.statusCode,ok ? 200 : 503);
       assert.ok(!JSON.stringify(out.result).includes(code));
     }
+  }
+});
+
+test('preview rechecks exhausted counters at midnight UTC across New Year', async () => {
+  for (const [instant,expected] of [['2026-12-31T23:59:59.999Z',429],['2027-01-01T00:00:00Z',200]]) {
+    const out = await invoke({
+      Date: class extends Date { constructor(...args){ super(...(args.length ? args : [instant])); } },
+      body:{action:'validate',code}, env:{VERCEL_ENV:'preview'},
+      reply:()=>json([{active:true,tier:'basic',messages_used:5,messages_limit:5,reset_date:'2027-01-01'}])
+    });
+    assert.equal(out.statusCode,expected);
+    assert.equal(out.calls.length,1);
+  }
+});
+
+test('quota notices identify the UTC year and reject impossible calendar dates', async () => {
+  for (const [reset_date,expected] of [['2028-02-29',429],['2027-02-29',503],['2027-13-01',503]]) {
+    const out = await invoke({reply:()=>json({status:'limit',used:5,limit:5,reset_date})});
+    assert.equal(out.statusCode,expected);
+    assert.equal(out.calls.length,1);
+    if(expected===429) assert.equal(out.result.reset_date,'February 29, 2028 (UTC)');
+    else assert.equal(out.result.reset_date,undefined);
   }
 });
