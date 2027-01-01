@@ -88,8 +88,9 @@ module.exports = async (req, res) => {
         });
         return res.status(429).json({ error: 'This code has no replies left. Try again on ' + day + ' (UTC).' });
       };
-      // Enable only after validate_bianca_code has been applied and tested.
-      if (process.env.BIANCA_VALIDATION_RPC === '1') {
+      // Never put a code in the URL outside a known preview. Missing or
+      // unexpected environment metadata must use POST, with no GET retry.
+      if (process.env.VERCEL_ENV !== 'preview' || process.env.BIANCA_VALIDATION_RPC === '1') {
         const validationRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/validate_bianca_code`, {
           method: 'POST',
           headers: {
