@@ -182,6 +182,7 @@ module.exports = async (req, res) => {
       if (!validResetDate) return;
       try {
         await fetch(`${SUPABASE_URL}/rest/v1/rpc/release_bianca_message`, {
+          signal: AbortSignal.timeout(5000),
           method: 'POST', headers: authHeaders,
           body: JSON.stringify({ p_code: cleanCode, p_reset_date: reservedUsage.reset_date })
         });
@@ -190,8 +191,9 @@ module.exports = async (req, res) => {
 
     if (!validResetDate || !validCount || reservation.used < 1 || reservation.used > reservation.limit || typeof reservation.tier !== 'string') throw new Error('Invalid quota response');
 
-    // Call Anthropic
+    // Bound the provider wait so we can attempt a refund before host termination.
     const anthropicRes = await fetch('https://api.anthropic.com/v1/messages', {
+      signal: AbortSignal.timeout(45000),
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
