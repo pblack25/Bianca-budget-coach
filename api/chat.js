@@ -79,6 +79,8 @@ module.exports = async (req, res) => {
 
     // Validation does not reserve a message; chat validation happens in the quota RPC.
     if (isValidation) {
+      // Both reads are safe to retry manually. Never retry a quota write here.
+      const validationSignal = AbortSignal.timeout(10000);
       // Read-only preflight. The atomic reservation still decides at send time.
       const exhausted = date => {
         if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
@@ -92,6 +94,7 @@ module.exports = async (req, res) => {
       // unexpected environment metadata must use POST, with no GET retry.
       if (process.env.VERCEL_ENV !== 'preview' || process.env.BIANCA_VALIDATION_RPC === '1') {
         const validationRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/validate_bianca_code`, {
+          signal: validationSignal,
           method: 'POST',
           headers: {
             'apikey': SUPABASE_KEY,
@@ -112,6 +115,7 @@ module.exports = async (req, res) => {
       const lookupRes = await fetch(
         `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}&select=active,tier,messages_used,messages_limit,reset_date&limit=1`,
         {
+          signal: validationSignal,
           headers: {
             'apikey': SUPABASE_KEY,
             ...(SUPABASE_KEY.startsWith('sb_secret_') ? {} : { 'Authorization': `Bearer ${SUPABASE_KEY}` }),
