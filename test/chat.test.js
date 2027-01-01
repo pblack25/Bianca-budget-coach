@@ -205,7 +205,7 @@ test('a burst across validation and chat stops before quota, then recovers', asy
   let now = 1000;
   let requests = 0;
   const client = {
-    require, module: {}, Date: class extends Date { static now() { return now; } },
+    require, AbortSignal, module: {}, Date: class extends Date { static now() { return now; } },
     process: { env: {
       VERCEL: '1', SUPABASE_URL: projectUrl, SUPABASE_SERVICE_KEY: 'synthetic',
       ANTHROPIC_API_KEY: 'synthetic', BIANCA_VALIDATION_RPC: '1'
@@ -343,4 +343,26 @@ test('a stalled Claude response triggers a separate bounded refund attempt', asy
   assert.ok(out.calls[2].url.endsWith('/rpc/release_bianca_message'));
   assert.equal(out.calls[2].options.signal.aborted,false);
   assert.doesNotMatch(JSON.stringify(out.result),/synthetic|late reply/);
+});
+
+test('stalled access checks stop without retrying, spending a reply or exposing details', async () => {
+  for (const VERCEL_ENV of ['preview','production']) {
+    const deadlines = [];
+    const out = await invoke({
+      body:{action:'validate',code}, env:{VERCEL_ENV},
+      AbortSignal:{timeout(ms){
+        deadlines.push(ms);
+        return AbortSignal.abort(new Error('private synthetic failure'));
+      }},
+      reply:({options})=>{
+        options.signal?.throwIfAborted();
+        return json({status:'ok',tier:'basic'});
+      }
+    });
+    assert.deepEqual(deadlines,[10000]);
+    assert.equal(out.calls.length,1);
+    assert.doesNotMatch(out.calls[0].url,/reserve_bianca_message|anthropic/);
+    assert.equal(out.statusCode,503);
+    assert.doesNotMatch(JSON.stringify(out.result),/private|synthetic/i);
+  }
 });
