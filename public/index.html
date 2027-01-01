@@ -684,10 +684,21 @@ async function startChat(){
     if(e.message === 'LIMIT_REACHED'){
       addUpgradeMessage(e.resetDate, e.upgradeUrl);
     } else {
-      addMessage('ai','Something went wrong: '+e.message);
-      showError(e.message);
+      addMessage('ai',e.message);
+      const retry=document.createElement('button');
+      retry.className='restart-btn';
+      retry.textContent='Try my budget again';
+      retry.onclick=()=>{
+        if(version !== budgetVersion || retry.disabled) return;
+        retry.disabled=true;
+        restartSession();
+        return startChat();
+      };
+      document.getElementById('messages-inner').appendChild(retry);
+      retry.scrollIntoView({block:'nearest'});
     }
-    setSendEnabled(true);
+    // Wait for a complete plan before accepting follow-up questions.
+    setSendEnabled(false);
   }
 }
 
@@ -719,7 +730,8 @@ async function sendMsg(){
     if(e.message === 'LIMIT_REACHED'){
       addUpgradeMessage(e.resetDate, e.upgradeUrl);
     } else {
-      addMessage('ai','Oops — '+e.message+' Try asking again!');
+      input.value=text;
+      addMessage('ai',e.message+' Your question is ready to edit or resend.');
       showError(e.message);
     }
   }
