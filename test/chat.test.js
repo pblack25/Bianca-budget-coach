@@ -9,7 +9,7 @@ const projectUrl = 'https://fxkhjyoanecohhbvyarf.supabase.co';
 const code = 'SYNTHETICCODE123';
 const messages = [{ role: 'user', content: 'Synthetic budget figures only' }];
 
-async function invoke({ body = { code, messages }, method = 'POST', env = {}, Date = globalThis.Date, reply } = {}) {
+async function invoke({ body = { code, messages }, method = 'POST', env = {}, Date = globalThis.Date, AbortSignal = globalThis.AbortSignal, reply } = {}) {
   const calls = [];
   const headers = {};
   let statusCode;
@@ -20,6 +20,7 @@ async function invoke({ body = { code, messages }, method = 'POST', env = {}, Da
     return reply(call);
   };
   const sandbox = {
+    AbortSignal,
     Date,
     require,
     module: { exports: {} },
@@ -314,4 +315,32 @@ test('quota notices identify the UTC year and reject impossible calendar dates',
     if(expected===429) assert.equal(out.result.reset_date,'February 29, 2028 (UTC)');
     else assert.equal(out.result.reset_date,undefined);
   }
+});
+
+test('a stalled Claude response triggers a separate bounded refund attempt', async () => {
+  const controller = new AbortController();
+  const deadlines = [];
+  const out = await invoke({
+    AbortSignal: { timeout(ms) {
+      deadlines.push(ms);
+      return ms === 45000 ? controller.signal : new AbortController().signal;
+    }},
+    reply: ({url,options}) => {
+      if (url.endsWith('/reserve_bianca_message')) return json({
+        status:'ok', used:1, limit:5, tier:'basic', reset_date:'2028-01-01'
+      });
+      if (url.includes('api.anthropic.com')) return {ok:true, json: async () => {
+        controller.abort(new Error('synthetic private detail'));
+        options.signal?.throwIfAborted();
+        return {stop_reason:'end_turn', content:[{type:'text',text:'late reply'}]};
+      }};
+      return json(true);
+    }
+  });
+  assert.equal(out.statusCode,503);
+  assert.deepEqual(deadlines,[45000,5000]);
+  assert.equal(out.calls.length,3);
+  assert.ok(out.calls[2].url.endsWith('/rpc/release_bianca_message'));
+  assert.equal(out.calls[2].options.signal.aborted,false);
+  assert.doesNotMatch(JSON.stringify(out.result),/synthetic|late reply/);
 });
