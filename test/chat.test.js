@@ -242,7 +242,7 @@ for (const rpc of ['0','1']) {
   test('exhausted code stops before intake without reserving a reply, RPC=' + rpc, async () => {
     const reset_date = '2099-01-01';
     const out = await invoke({
-      body: { action: 'validate', code }, env: { BIANCA_VALIDATION_RPC: rpc },
+      body: { action: 'validate', code }, env: { VERCEL_ENV: 'preview', BIANCA_VALIDATION_RPC: rpc },
       reply: () => json(rpc === '1' ? { status: 'limit', reset_date } :
         [{ active: true, tier: 'basic', messages_used: 5, messages_limit: 5, reset_date }])
     });
@@ -256,7 +256,7 @@ for (const rpc of ['0','1']) {
 
 test('preflight allows a stale counter on reset day and active codes below limit', async () => {
   for (const [messages_used,reset_date] of [[5,new Date().toISOString().slice(0,10)], [4,'2099-01-01']]) {
-    const out = await invoke({ body: {action:'validate',code},
+    const out = await invoke({ body: {action:'validate',code}, env: {VERCEL_ENV:'preview'},
       reply: () => json([{active:true,tier:'basic',messages_used,messages_limit:5,reset_date}]) });
     assert.equal(out.statusCode,200);
     assert.equal(out.result.valid,true);
@@ -273,5 +273,22 @@ test('session code in current or historical text never reaches quota or Claude',
     assert.equal(out.statusCode, 400);
     assert.match(out.result.error, /Remove your access code/);
     assert.ok(!JSON.stringify(out.result).toUpperCase().includes(code));
+  }
+});
+
+test('production and unknown environments never fall back to URL validation', async () => {
+  for (const VERCEL_ENV of ['production', undefined, 'unexpected']) {
+    for (const ok of [true,false]) {
+      const out = await invoke({
+        body: {action:'validate',code},
+        env: {VERCEL_ENV, BIANCA_VALIDATION_RPC:'0'},
+        reply: () => json({status:'ok',tier:'basic'},ok)
+      });
+      assert.equal(out.calls.length,1);
+      assert.equal(out.calls[0].url, projectUrl + '/rest/v1/rpc/validate_bianca_code');
+      assert.equal(out.calls[0].options.method,'POST');
+      assert.equal(out.statusCode,ok ? 200 : 503);
+      assert.ok(!JSON.stringify(out.result).includes(code));
+    }
   }
 });
