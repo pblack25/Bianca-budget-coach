@@ -305,6 +305,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
       </div>
     </div>
 
+    <button type="button" class="restart-btn" style="align-self:center;margin:6px" onclick="clearSession()">Clear this session</button>
     <button class="submit-btn" id="submit-btn" onclick="startChat()" disabled>Get My Budget Plan →</button>
     <p id="amount-error" class="privacy-note" role="alert"></p>
     <p class="privacy-note">Income, state, mindset &amp; at least 1 challenge required · Avoid account numbers and identifiers</p>
@@ -325,6 +326,7 @@ input[type=number]:focus,select:focus,textarea:focus{border-color:var(--blush)}
     </div>
   </div>
 
+  <button type="button" class="restart-btn" style="align-self:center;margin:6px" onclick="clearSession()">Clear this session</button>
   <div class="messages" id="messages">
     <div class="messages-inner" id="messages-inner">
       <div class="loading-state" id="loading-state">
@@ -755,6 +757,22 @@ function restartSession(){
   document.getElementById('usage-display').textContent='';
   setSendEnabled(false);
   showScreen('intake');
+}
+
+function clearSession(){
+  if(!window.confirm('Clear your figures, chat and access code from this tab? You will need your code to return.')) return;
+  restartSession();
+  delete window._biancaCode;
+  document.querySelectorAll('#intake input, #intake select, #intake textarea, #code-input')
+    .forEach(field => { field.value=''; });
+  document.querySelectorAll('#intake .selected').forEach(btn => btn.classList.remove('selected'));
+  for(const id of ['code-error','budget-status','total-amt','amount-error']){
+    document.getElementById(id).textContent='';
+  }
+  document.getElementById('budget-bar').style.display='none';
+  document.getElementById('submit-btn').disabled=true;
+  checkCode();
+  showScreen('accesscode');
 }
 
 function checkCode(){
