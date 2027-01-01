@@ -158,14 +158,16 @@ module.exports = async (req, res) => {
     });
     if (!reserveRes.ok) return res.status(503).json({ error: 'Could not check usage right now. Please try again later.' });
     reservation = await reserveRes.json();
-    const validResetDate = typeof reservation?.reset_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(reservation.reset_date);
+    const validResetDate = typeof reservation?.reset_date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(reservation.reset_date) &&
+      Number.isFinite(Date.parse(reservation.reset_date)) &&
+      new Date(reservation.reset_date).toISOString().slice(0,10) === reservation.reset_date;
     const validCount = Number.isInteger(reservation?.used) && Number.isInteger(reservation?.limit) && reservation.limit > 0;
     if (reservation.status === 'invalid') return res.status(401).json({ error: 'Access code not recognized.' });
     if (reservation.status === 'inactive') return res.status(403).json({ error: 'Code deactivated.' });
     if (reservation.status === 'limit') {
       if (!validResetDate || !validCount || reservation.used < reservation.limit) return res.status(503).json({ error: 'Could not check usage right now. Please try again later.' });
       const resetFormatted = new Date(reservation.reset_date + 'T12:00:00Z')
-        .toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
+        .toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) + ' (UTC)';
       return res.status(429).json({
         error: 'limit_reached',
         messages_used: reservation.used,
