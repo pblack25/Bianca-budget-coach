@@ -165,3 +165,29 @@ test('skipping kids differs from explicitly choosing zero', () => {
     assert.ok(client.buildIntakeMessage().includes('Kids: '+expected+'\n'));
   }
 });
+
+test('clear session requires confirmation and removes local budget, code and history', () => {
+  const fields = {};
+  const field = id => fields[id] ??= {value:'synthetic',style:{},textContent:'synthetic'};
+  let screen, removed;
+  const client = {window:{confirm:()=>false,_biancaCode:'synthetic'},document:{
+    getElementById:field,
+    querySelectorAll:q=>q.includes('.selected') ? [{classList:{remove:k=>removed=k}}] :
+      [field('income'),field('state'),field('code-input')]
+  }};
+  vm.runInNewContext(script+'\napiHistory=[{content:"synthetic"}];',client);
+  client.showScreen = id => screen=id;
+  client.setSendEnabled = ()=>{};
+  client.clearSession();
+  assert.equal(client.window._biancaCode,'synthetic');
+  assert.equal(vm.runInContext('apiHistory.length',client),1);
+  client.window.confirm=()=>true;
+  client.clearSession();
+  assert.equal(client.window._biancaCode,undefined);
+  for(const id of ['income','state','code-input','chat-input']) assert.equal(field(id).value,'');
+  assert.equal(field('total-amt').textContent,'');
+  assert.equal(removed,'selected');
+  assert.equal(vm.runInContext('apiHistory.length',client),0);
+  assert.equal(vm.runInContext('budgetVersion',client),1);
+  assert.equal(screen,'accesscode');
+});
