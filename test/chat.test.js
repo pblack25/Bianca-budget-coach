@@ -394,3 +394,29 @@ test('validation, reservation, Claude and refund requests reject redirects', asy
   for(const call of out.calls) assert.equal(call.options.redirect,'error');
   assert.ok(out.calls[2].url.endsWith('/release_bianca_message'));
 });
+
+test('disposable database suite includes all migrations in order and rolls back',()=>{
+  const folder=path.join(__dirname,'..','supabase','migrations');
+  const suite=fs.readFileSync(path.join(__dirname,'access.sql'),'utf8');
+  const includes=[...suite.matchAll(/^\\ir \.\.\/supabase\/migrations\/(\S+\.sql)$/gm)].map(m=>m[1]);
+  assert.deepEqual(includes,fs.readdirSync(folder).filter(name=>name.endsWith('.sql')).sort());
+  assert.match(suite,/rollback;\s*$/i);
+});
+
+test('database scripts match server RPCs and restrict execution to the service role',()=>{
+  const folder=path.join(__dirname,'..','supabase','migrations');
+  const sql=fs.readdirSync(folder).filter(name=>name.endsWith('.sql')).sort()
+    .map(name=>fs.readFileSync(path.join(folder,name),'utf8')).join('\n').toLowerCase().replace(/\s+/g,' ');
+  assert.ok(sql.includes('alter table public.access_codes enable row level security;'));
+  assert.ok(sql.includes('revoke all on public.access_codes from anon, authenticated;'));
+  const calls=[...source.matchAll(/\/rest\/v1\/rpc\/(\w+)/g)].map(m=>m[1]).sort();
+  assert.deepEqual(calls,['release_bianca_message','reserve_bianca_message','validate_bianca_code']);
+  for(const name of calls){
+    const args=name==='release_bianca_message' ? 'text, date' : 'text';
+    const signature='public.'+name+'('+args+')';
+    const definition=sql.split('create function public.'+name+'(')[1]?.split(' as $$')[0];
+    assert.ok(definition?.includes("security definer") && definition.includes("set search_path = ''"),name);
+    assert.ok(sql.includes('revoke all on function '+signature+' from public, anon, authenticated;'),name);
+    assert.ok(sql.includes('grant execute on function '+signature+' to service_role;'),name);
+  }
+});
