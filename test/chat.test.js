@@ -366,3 +366,14 @@ test('stalled access checks stop without retrying, spending a reply or exposing 
     assert.doesNotMatch(JSON.stringify(out.result),/private|synthetic/i);
   }
 });
+
+test('large finite allowances are never sold as unlimited by the API', async () => {
+  for (const limit of [100,999999,1000000]) {
+    const out = await invoke({reply: ({url}) => url.endsWith('/reserve_bianca_message')
+      ? json({status:'ok',used:limit-1,limit,tier:'synthetic',reset_date:'2028-01-01'})
+      : json({stop_reason:'end_turn',content:[{type:'text',text:'Synthetic'}]})});
+    assert.equal(out.statusCode,200);
+    assert.equal(out.result.usage.unlimited,false);
+    assert.equal(out.result.usage.limit,limit);
+  }
+});
