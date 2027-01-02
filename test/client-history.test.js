@@ -238,3 +238,28 @@ test('finite remaining replies override legacy unlimited flags and invalid count
     assert.equal(el.textContent,label);
   }
 });
+
+test('per-turn limits preserve corrections even in a short chat with a large AI reply',()=>{
+  const history=[
+    {role:'user',content:'Synthetic intake'},
+    {role:'assistant',content:'x'.repeat(16001)},
+    {role:'user',content:'Correction: rent is $900'},
+    {role:'assistant',content:'y'.repeat(16000)},
+    {role:'user',content:'What remains?'}
+  ];
+  assert.deepEqual(context.compactHistory(history),[history[0],...history.slice(2)]);
+  assert.equal(history.length,5);
+  assert.throws(()=>context.compactHistory([{role:'user',content:'z'.repeat(16001)}]),/shorten/);
+});
+
+test('oversized follow-up stays editable before transcript or network activity', async()=>{
+  const input={value:'x'.repeat(16001)};
+  let warning;
+  const client={document:{getElementById:()=>input},window:{}};
+  vm.runInNewContext(script,client);
+  client.showError=message=>{warning=message;};
+  client.addMessage=client.fetch=()=>assert.fail('should stop locally');
+  await client.sendMsg();
+  assert.equal(input.value.length,16001);
+  assert.match(warning,/16,000/);
+});
