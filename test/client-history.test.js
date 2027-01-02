@@ -263,3 +263,16 @@ test('oversized follow-up stays editable before transcript or network activity',
   assert.equal(input.value.length,16001);
   assert.match(warning,/16,000/);
 });
+
+test('browser refuses redirects for access checks and budget submissions',async()=>{
+  const calls=[];
+  const field={value:'SYNTHETICCODE123'};
+  const client={document:{getElementById:()=>field},window:{},
+    fetch:async(url,options)=>{calls.push(options.redirect);throw new TypeError('redirect refused');}};
+  vm.runInNewContext(script,client);
+  await client.saveCode();
+  assert.equal(client.window._biancaCode,undefined);
+  client.window._biancaCode=field.value;
+  await assert.rejects(client.callBianca([{role:'user',content:'Synthetic budget'}]),/Network error/);
+  assert.deepEqual(calls,['error','error']);
+});
