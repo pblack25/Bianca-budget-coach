@@ -377,3 +377,20 @@ test('large finite allowances are never sold as unlimited by the API', async () 
     assert.equal(out.result.usage.limit,limit);
   }
 });
+
+test('validation, reservation, Claude and refund requests reject redirects', async()=>{
+  for(const VERCEL_ENV of ['production','preview']){
+    const out=await invoke({body:{action:'validate',code},env:{VERCEL_ENV},reply:()=>json({},false)});
+    assert.equal(out.calls.length,1);
+    assert.equal(out.calls[0].options.redirect,'error');
+  }
+  const out=await invoke({reply:({url})=>{
+    if(url.endsWith('/reserve_bianca_message')) return json({status:'ok',used:1,limit:5,tier:'basic',reset_date:'2028-01-01'});
+    if(url.includes('api.anthropic.com')) throw new TypeError('redirect refused');
+    return json(true);
+  }});
+  assert.equal(out.statusCode,503);
+  assert.equal(out.calls.length,3);
+  for(const call of out.calls) assert.equal(call.options.redirect,'error');
+  assert.ok(out.calls[2].url.endsWith('/release_bianca_message'));
+});
