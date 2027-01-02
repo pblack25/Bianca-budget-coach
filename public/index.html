@@ -507,6 +507,7 @@ async function callBianca(messages, version){
 
   try {
     res = await fetch('/api/chat', {
+      redirect: 'error',
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ messages: history, code: code })
@@ -809,7 +810,7 @@ async function saveCode(){
   const button=document.getElementById('code-btn');
   button.disabled=true;
   try {
-    const response=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'validate',code:val})});
+    const response=await fetch('/api/chat',{redirect:'error',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'validate',code:val})});
     const data=await response.json();
     if(!response.ok || !data.valid) throw new Error(data.error || 'Could not verify your code. Please try again.');
     window._biancaCode=val;
