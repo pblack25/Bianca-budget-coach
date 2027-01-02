@@ -227,3 +227,14 @@ test('failed follow-up is editable without another automatic request',async()=>{
   assert.equal(input.disabled,false);
   assert.equal(calls,1);
 });
+
+test('finite remaining replies override legacy unlimited flags and invalid counts clear',()=>{
+  const el={style:{}};
+  const client={document:{getElementById:()=>el}};
+  vm.runInNewContext(script,client);
+  for(const [used,limit,label] of [[1,100,'99 replies left'],[999998,999999,'1 reply left'],
+    [100,100,'0 replies left'],[101,100,''],[1,undefined,'']]){
+    client.updateUsageDisplay(used,limit,true);
+    assert.equal(el.textContent,label);
+  }
+});
