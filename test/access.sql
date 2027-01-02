@@ -1,6 +1,7 @@
 -- Disposable PostgreSQL cluster only. No Supabase connection or credentials.
 \set ON_ERROR_STOP on
 begin;
+set local timezone to 'UTC';
 create role anon;
 create role authenticated;
 create role service_role;
@@ -26,7 +27,34 @@ begin
   end loop;
 end $$;
 
+insert into public.access_codes(code,tier,active,messages_used,messages_limit,reset_date)
+values ('SYNTHETIC-RESET','pro',true,100,100,current_date);
+
 set local role service_role;
+do $
+declare
+  k constant text := 'SYNTHETIC-RESET';
+  next_reset date := (date_trunc('month',current_date) + interval '1 month')::date;
+  receipt jsonb;
+begin
+  if public.validate_bianca_code(k) is distinct from jsonb_build_object('status','ok','tier','pro') then
+    raise exception 'Reset day blocked before intake';
+  end if;
+  receipt := public.reserve_bianca_message(k);
+  if receipt->>'status' is distinct from 'ok' or receipt->>'used' is distinct from '1'
+     or receipt->>'limit' is distinct from '100' or receipt->>'reset_date' is distinct from next_reset::text then
+    raise exception 'Monthly rollover did not preserve the allowance';
+  end if;
+  if public.release_bianca_message(k,current_date) is distinct from false then
+    raise exception 'Late refund crossed a monthly boundary';
+  end if;
+  if public.release_bianca_message(k,next_reset) is distinct from true then
+    raise exception 'Current period refund failed';
+  end if;
+  if public.release_bianca_message(k,next_reset) is distinct from false then
+    raise exception 'Refund allowed below zero';
+  end if;
+end $;
 do $$
 declare
   k constant text := 'SYNTHETIC-ACTIVE';
