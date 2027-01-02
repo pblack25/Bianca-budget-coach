@@ -420,3 +420,22 @@ test('database scripts match server RPCs and restrict execution to the service r
     assert.ok(sql.includes('grant execute on function '+signature+' to service_role;'),name);
   }
 });
+
+test('a correction crossing into a deficit reaches Claude with recalculation instructions',async()=>{
+  const history=[
+    {role:'user',content:'Monthly take-home $3000. Entered expenses $2800 including $900 rent.'},
+    {role:'assistant',content:'The entered difference is $200.'},
+    {role:'user',content:'Correction: rent is $1150.25 instead of $900.'}
+  ];
+  const out=await invoke({body:{code,messages:history},reply:({url})=>
+    url.endsWith('/reserve_bianca_message')
+      ? json({status:'ok',used:2,limit:100,tier:'basic',reset_date:'2028-01-01'})
+      : json({stop_reason:'end_turn',content:[{type:'text',text:'Synthetic response'}]})});
+  assert.equal(out.statusCode,200);
+  const request=JSON.parse(out.calls[1].options.body);
+  assert.deepEqual(request.messages,history);
+  assert.match(request.system,/replace the prior value exactly once/i);
+  assert.match(request.system,/recalculate entered expenses/i);
+  assert.match(request.system,/withdraw earlier surplus allocations/i);
+  assert.match(request.system,/state the known shortfall/i);
+});
