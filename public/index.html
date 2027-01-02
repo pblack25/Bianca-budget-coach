@@ -464,6 +464,12 @@ Please give me my personalized budget plan.`;
 }
 
 function compactHistory(messages){
+  // Enforce the per-turn limit even when the entire chat fits.
+  // Never truncate user corrections or send a partial financial explanation.
+  if(messages.some(m=>m.role==='user' && m.content.length>16000)){
+    throw new Error('Please shorten your message to 16,000 characters or fewer.');
+  }
+  messages=messages.filter(m=>m.role!=='assistant' || m.content.length<=16000);
   const size = m => m.content.length;
   const total = messages.reduce((n,m)=>n+size(m),0);
   if(messages.length<=40 && total<=64000) return messages.slice();
@@ -472,7 +478,7 @@ function compactHistory(messages){
   const questions = messages.filter(m=>m.role==='user');
   let remaining = 64000 - questions.reduce((n,m)=>n+size(m),0);
   const full = () => new Error('This chat is full. Choose New Budget and update your figures to continue.');
-  if(remaining<0 || questions.some(m=>size(m)>16000)) throw full();
+  if(remaining<0) throw full();
   // Merge older user turns only when they fit. Keep recent dialogue intact.
   const request = messages.slice();
   let chars = total;
@@ -705,6 +711,10 @@ async function sendMsg(){
   const input=document.getElementById('chat-input');
   const text=input.value.trim();
   if(!text || input.disabled) return;
+  if(text.length>16000){
+    showError('Please shorten your message to 16,000 characters or fewer.');
+    return;
+  }
   const sessionCode = window._biancaCode?.trim().toUpperCase();
   if(sessionCode && text.toUpperCase().includes(sessionCode)){
     showError('Remove your access code before sending your question.');
