@@ -32,6 +32,11 @@ For a confirmed surplus after all recurring and irregular expenses, help priorit
 You have no live data or verified current source. Do not assert current tax limits, rates, deadlines, program eligibility, product availability, or local rules. Do not rank a specific bank, app, investment, or financial product as a current recommendation. Explain what to verify with the relevant official source. Avoid personalized investment instructions, guaranteed outcomes, and unsupported projections.
 For an initial budget plan, use a brief acknowledgment, Budget Snapshot, Top 3 Priorities, This Month's Moves, and a short closing line. Include a useful next action beyond budget arithmetic where the known facts support one. Keep it under 500 words and label calculations based on entered numbers.`;
 
+// A redirected request must never forward credentials or a budget body.
+function privateFetch(url, options) {
+  return fetch(url, { ...options, redirect: 'error' });
+}
+
 module.exports = async (req, res) => {
   let reservation = null;
   let releaseReservation = async () => {};
@@ -93,7 +98,7 @@ module.exports = async (req, res) => {
       // Never put a code in the URL outside a known preview. Missing or
       // unexpected environment metadata must use POST, with no GET retry.
       if (process.env.VERCEL_ENV !== 'preview' || process.env.BIANCA_VALIDATION_RPC === '1') {
-        const validationRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/validate_bianca_code`, {
+        const validationRes = await privateFetch(`${SUPABASE_URL}/rest/v1/rpc/validate_bianca_code`, {
           signal: validationSignal,
           method: 'POST',
           headers: {
@@ -112,7 +117,7 @@ module.exports = async (req, res) => {
         return res.status(200).json({ valid: true, tier: validation.tier });
       }
       // Supabase lookup
-      const lookupRes = await fetch(
+      const lookupRes = await privateFetch(
         `${SUPABASE_URL}/rest/v1/access_codes?code=eq.${encodeURIComponent(cleanCode)}&select=active,tier,messages_used,messages_limit,reset_date&limit=1`,
         {
           signal: validationSignal,
@@ -157,7 +162,7 @@ module.exports = async (req, res) => {
       ...(SUPABASE_KEY.startsWith('sb_secret_') ? {} : { 'Authorization': `Bearer ${SUPABASE_KEY}` }),
       'Content-Type': 'application/json'
     };
-    const reserveRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/reserve_bianca_message`, {
+    const reserveRes = await privateFetch(`${SUPABASE_URL}/rest/v1/rpc/reserve_bianca_message`, {
       method: 'POST', headers: authHeaders, body: JSON.stringify({ p_code: cleanCode })
     });
     if (!reserveRes.ok) return res.status(503).json({ error: 'Could not check usage right now. Please try again later.' });
@@ -185,7 +190,7 @@ module.exports = async (req, res) => {
     releaseReservation = async () => {
       if (!validResetDate) return;
       try {
-        await fetch(`${SUPABASE_URL}/rest/v1/rpc/release_bianca_message`, {
+        await privateFetch(`${SUPABASE_URL}/rest/v1/rpc/release_bianca_message`, {
           signal: AbortSignal.timeout(5000),
           method: 'POST', headers: authHeaders,
           body: JSON.stringify({ p_code: cleanCode, p_reset_date: reservedUsage.reset_date })
@@ -196,7 +201,7 @@ module.exports = async (req, res) => {
     if (!validResetDate || !validCount || reservation.used < 1 || reservation.used > reservation.limit || typeof reservation.tier !== 'string') throw new Error('Invalid quota response');
 
     // Bound the provider wait so we can attempt a refund before host termination.
-    const anthropicRes = await fetch('https://api.anthropic.com/v1/messages', {
+    const anthropicRes = await privateFetch('https://api.anthropic.com/v1/messages', {
       signal: AbortSignal.timeout(45000),
       method: 'POST',
       headers: {
