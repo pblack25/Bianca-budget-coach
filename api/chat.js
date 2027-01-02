@@ -231,7 +231,7 @@ module.exports = async (req, res) => {
       usage: {
         used: reservedUsage.used,
         limit: reservedUsage.limit,
-        unlimited: reservedUsage.limit >= 999999,
+        unlimited: false,
         tier: reservedUsage.tier,
         reset_date: reservedUsage.reset_date
       }
