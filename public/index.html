@@ -537,24 +537,23 @@ async function callBianca(messages, version){
 
   // Update usage display
   if(data.usage){
-    updateUsageDisplay(data.usage.used, data.usage.limit, data.usage.unlimited);
+    updateUsageDisplay(data.usage.used, data.usage.limit);
   }
 
   if(!data.text) throw new Error('Empty response. Please try again.');
   return data.text;
 }
 
-function updateUsageDisplay(used, limit, unlimited){
+function updateUsageDisplay(used, limit){
   const el = document.getElementById('usage-display');
   if(!el) return;
-  if(unlimited){
-    el.textContent = '∞ Unlimited';
-    el.style.color = 'var(--sage-dark)';
-  } else {
-    const remaining = Math.max(0, limit - used);
-    el.textContent = remaining + ' messages left';
-    el.style.color = remaining <= 5 ? '#C0392B' : 'var(--mocha)';
+  if(!Number.isSafeInteger(used) || used < 0 || !Number.isSafeInteger(limit) || limit < 1 || used > limit){
+    el.textContent = '';
+    return;
   }
+  const remaining = limit - used;
+  el.textContent = remaining.toLocaleString('en-US') + (remaining === 1 ? ' reply left' : ' replies left');
+  el.style.color = remaining <= 5 ? '#C0392B' : 'var(--mocha)';
 }
 
 
